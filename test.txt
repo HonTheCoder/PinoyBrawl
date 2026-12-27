@@ -17,7 +17,8 @@ int main() {
 
   switch (op){
     case '+':
-    cout << "Result
+    cout << "Result: " << num1 + num2;;
+    break;
   }
 
 }

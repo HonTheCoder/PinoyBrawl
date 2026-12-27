@@ -1,0 +1,135 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #f2f6f4;
+  background: #273e48;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+}
+
+#app {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+#app canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.playground-heading,
+.playground-stats,
+.playground-controls {
+  position: absolute;
+  pointer-events: none;
+  margin: 0;
+}
+
+.playground-heading {
+  inset: 20px auto auto 20px;
+  padding: 12px 16px;
+  background: #203641ed;
+  border-left: 3px solid #f4bb64;
+  border-radius: 4px;
+}
+
+.playground-heading p {
+  margin: 0 0 3px;
+  color: #f4bb64;
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.playground-heading h1 {
+  margin: 0;
+  font-size: clamp(1rem, 3vw, 1.45rem);
+  line-height: 1.15;
+}
+
+.playground-stats,
+.playground-controls {
+  padding: 10px 12px;
+  background: #203641ed;
+  border-radius: 5px;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.playground-stats {
+  inset: 20px 20px auto auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.playground-controls {
+  inset: auto 20px 20px;
+  width: fit-content;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+}
+
+.playground-controls span {
+  white-space: nowrap;
+}
+
+.playground-controls kbd {
+  font-weight: 700;
+  color: #f4bb64;
+}
+
+.playground-capture {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  background: #12273138;
+}
+
+.playground-capture[hidden],
+.playground-capture [hidden],
+.playground-capture p:empty {
+  display: none;
+}
+
+.playground-capture p {
+  margin: 0 16px 12px;
+  padding: 8px 14px;
+  border-radius: 5px;
+  background: #203641;
+}
+
+.playground-capture button {
+  padding: 12px 20px;
+  border-radius: 5px;
+  border: 1px solid #ffd288;
+  background: #f4bb64;
+  color: #202c32;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.playground-capture button:disabled {
+  display: none;
+}
+
+.playground-capture button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+
+@media (max-width: 540px) {
+  .playground-stats {
+    inset: 90px auto auto 20px;
+  }
+}

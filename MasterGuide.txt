@@ -1,0 +1,1633 @@
+
+# PINOY BRAWL
+## MASTER GAME DESIGN DOCUMENT — VERSION 3.0
+
+**Document Status:** Pre-production  
+**Language:** Professional English with Taglish design notes  
+**Development Platform:** Web / Three.js  
+**Project Type:** Multiplayer and Offline Physics-Based Comedy Brawler
+
+---
+
+# 1. EXECUTIVE SUMMARY
+
+## 1.1 Game Overview
+
+PINOY BRAWL is a third-person, physics-driven Filipino comedy fighting game featuring exaggerated, wobbly humanoid characters competing in interactive arenas inspired by everyday Philippine environments.
+
+Every arena features a unique cinematic introduction built around an original Filipino comedic scenario, cultural reference, or meme-inspired misunderstanding.
+
+Players select fictional fighters, customize their appearances, watch the cinematic introduction, and enter a chaotic battle involving punches, physical grabbing, dragging, lifting, throwing, destructible props, and environmental hazards.
+
+The primary objective is to become the **Last Tambay Standing**.
+
+The game supports online multiplayer and offline matches against AI-controlled opponents.
+
+## 1.2 Game Vision
+
+Create a distinctly Filipino party brawler in which comedy emerges naturally from physical interactions, player decisions, character personalities, and environmental chain reactions.
+
+The experience should be:
+
+- Easy to learn but difficult to master.
+- Chaotic without feeling unresponsive.
+- Comedic without relying entirely on scripted jokes.
+- Competitive without sacrificing casual accessibility.
+- Optimized for desktop browsers.
+- Designed for replayability and social play.
+
+**Taglish Note:** Ang pinaka-goal natin ay kahit simpleng pagtakbo, paghawak, o paghagis ng upuan, puwedeng maging nakakatawang moment. Pero hindi dapat parang sira ang controls.
+
+## 1.3 Core Design Pillars
+
+**Pillar 1 — Controlled Physics Chaos**
+
+Players control intentional movement and actions while physics produces exaggerated secondary reactions.
+
+**Pillar 2 — Filipino Comedy Identity**
+
+Maps, characters, dialogue, props, and environmental details reflect original interpretations of Filipino street culture and humor.
+
+**Pillar 3 — Physical Player Interaction**
+
+Grabbing, dragging, lifting, throwing, colliding, and recovering are central gameplay mechanics.
+
+**Pillar 4 — Social Replayability**
+
+Online rooms, voice chat, spectator cameras, and unpredictable interactions encourage repeated matches.
+
+**Pillar 5 — Fair Gameplay**
+
+Cosmetic choices do not provide gameplay advantages. Combat and elimination rules must be readable and consistent.
+
+---
+
+# 2. CONFIRMED GAME DESIGN DECISIONS
+
+The following decisions are approved design requirements.
+
+| System | Confirmed Decision |
+|---|---|
+| Main mode | Last Tambay Standing |
+| Camera | Third-person, behind character |
+| Movement | Balanced Wobbly Movement |
+| Ragdoll | Dynamic Hybrid Ragdoll |
+| Collision | Momentum-Based Collisions |
+| Grabbing | Physics-Assisted Grab |
+| Hands | Independent left/right grabbing |
+| Pickup | Tap F |
+| Drop | Tap F while carrying |
+| Throw | Hold F to charge, release to throw |
+| Elimination | Hybrid Elimination |
+| Environment | Selective Destruction |
+| Destruction reset | Reset after every match |
+| Spectating | Cinematic Spectator |
+| Multiplayer | Private Rooms + Public Quick Play |
+| Offline | AI opponents |
+| Character duplicates | Allowed |
+| Customization | Outfits + Accessories |
+| Voice | Optional in-game proximity voice |
+| Pause | Synchronized countdown-based pause/resume |
+| Cinematics | Unique cutscene for each map |
+
+These are design-level decisions. Their exact engineering implementations and tuning values remain subject to testing.
+
+---
+
+# 3. CORE GAMEPLAY LOOP
+
+## 3.1 Main Menu
+
+Players access:
+
+- Quick Play
+- Play With Friends
+- Offline Practice
+- Characters / Wardrobe
+- Settings
+- How to Play
+- Credits
+
+## 3.2 Online Match Flow
+
+1. Player selects Quick Play or Play With Friends.
+2. Player joins or creates a lobby.
+3. Player selects and customizes a character.
+4. Players vote for or confirm the map.
+5. Players indicate readiness.
+6. Required assets are loaded.
+7. The server starts the synchronized map cinematic.
+8. The cinematic transitions into the gameplay camera.
+9. A three-second combat countdown begins.
+10. The Last Tambay Standing match starts.
+11. Eliminated players enter Cinematic Spectator mode.
+12. The final surviving player wins.
+13. The winner presentation and results screen appear.
+14. Players can rematch, change characters, vote for another map, or leave.
+
+## 3.3 Offline Match Flow
+
+Offline Practice uses the same gameplay rules but replaces remote players with local AI opponents.
+
+The player can select AI difficulty and opponent count.
+
+The mode must remain functional without a live game server after the required game assets have been installed or cached.
+
+---
+
+# 4. MATCH RULES
+
+## 4.1 Primary Mode: Last Tambay Standing
+
+**Status: CONFIRMED**
+
+The final surviving fighter wins.
+
+Players have no normal respawns during an active round.
+
+Temporary knockdowns are recoverable and do not automatically count as eliminations.
+
+## 4.2 Match Capacity
+
+**Status: PROPOSED**
+
+- Minimum: 2 players.
+- Initial online target: 4 players.
+- Long-term target: up to 8 players.
+- Target match duration: 3–5 minutes.
+
+Actual supported capacity will depend on physics, networking, and performance testing.
+
+## 4.3 Hybrid Elimination
+
+**Status: CONFIRMED**
+
+Players may be eliminated through:
+
+1. Environmental hazards or out-of-bounds falls.
+2. Decisive combat finishers after sufficient knockout vulnerability.
+
+Ordinary punches primarily create stagger, knockdown, and positional opportunities.
+
+### Proposed Combat Model
+
+Two internal combat attributes:
+
+**Balance:** Determines resistance to stumbling and falling.
+
+**Consciousness:** Determines vulnerability to temporary and critical knockouts.
+
+Proposed critical knockout behavior:
+
+- Strong impacts reduce consciousness.
+- Low consciousness increases knockout vulnerability.
+- A critical knockout opens a short finishing opportunity.
+- A sufficiently strong valid finishing impact may eliminate the opponent.
+- If no valid finisher occurs, the player may recover.
+
+**Proposed initial finish window:** 3 seconds.
+
+Exact thresholds and finish conditions require playtesting.
+
+## 4.4 Match Timer and Chaos Finale
+
+**Status: PROPOSED**
+
+At approximately three minutes, the arena enters an escalating Chaos Finale.
+
+Hazards activate through clearly telegraphed sequences that encourage remaining fighters to engage.
+
+Chaos Finale must not introduce arbitrary, unavoidable eliminations.
+
+## 4.5 Simultaneous Elimination
+
+**Status: PROPOSED**
+
+If all remaining fighters are eliminated during the same authoritative simulation window, the match may declare a draw.
+
+A draw should display a dedicated comedic result and offer a rematch.
+
+---
+
+# 5. CHARACTER SYSTEM
+
+## 5.1 Initial Roster
+
+### Nani Pakyaw
+
+**Identity:** Confident fictional boxing archetype.
+
+**Appearance:**
+- Exaggerated bandaged fists.
+- Compact muscular silhouette.
+- Boxing-inspired shorts.
+- Energetic stance.
+
+**Signature animations:**
+- Rapid shadowboxing.
+- Confident idle bouncing.
+- Exaggerated victory punches.
+- Comedic loss of balance during celebration.
+
+### Buni Fouler
+
+**Identity:** Exaggerated fictional comedy personality.
+
+**Appearance:**
+- Rounded lower-body silhouette.
+- Oversized clothing.
+- Small stylized legs.
+- Strong secondary hip wobble.
+
+**Signature animations:**
+- Sideways walking.
+- Delayed lower-body movement.
+- Comedic hip-wobble dance.
+- Dramatic stumble reactions.
+
+### Nice Gondo
+
+**Identity:** Unpredictable fictional stomping character.
+
+**Appearance:**
+- Long-looking stylized legs.
+- Horseshoe-inspired footwear.
+- Exaggerated body proportions.
+- Expressive facial features.
+
+**Signature animations:**
+- Awkward hopping.
+- Dramatic foot planting.
+- Unsteady backward steps.
+- Signature stomping victory pose.
+
+## 5.2 Character Fairness
+
+**Status: CONFIRMED**
+
+All playable fighters use equivalent gameplay statistics:
+
+- Movement speed.
+- Acceleration.
+- Collision mass and gameplay dimensions.
+- Grab strength.
+- Grab reach.
+- Punch effectiveness.
+- Balance and consciousness rules.
+- Recovery timing.
+
+Character differences are primarily visual and animation-based.
+
+## 5.3 Duplicate Characters
+
+**Status: CONFIRMED**
+
+Multiple players may select the same fighter in one match.
+
+Player nameplates, outfit colors, accessories, and voice indicators distinguish duplicates.
+
+## 5.4 Originality and Identity Policy
+
+Characters must have original facial designs, voices, animations, and artistic details.
+
+Recognizable public-personality inspiration must not become an unauthorized near-identical recreation of a real person's appearance, voice, or branding.
+
+---
+
+# 6. CHARACTER CUSTOMIZATION
+
+## 6.1 Customization Scope
+
+**Status: CONFIRMED**
+
+Players can customize outfits and accessories.
+
+Supported design categories:
+
+- Headwear.
+- Eyewear.
+- Upper-body clothing.
+- Lower-body clothing.
+- Footwear variants.
+- Shoulder accessories.
+- Clothing colors.
+- Cosmetic victory animations.
+
+## 6.2 Cosmetic Rules
+
+- Cosmetics do not change gameplay stats.
+- Cosmetic meshes do not extend attack or grab reach.
+- Cosmetic attachments do not alter physics mass.
+- Large accessories must not obstruct gameplay readability.
+- Incompatible combinations are prevented.
+- Signature character features remain recognizable.
+- Cosmetic loadouts appear in cinematics and gameplay.
+
+## 6.3 Proposed Initial Cosmetic Content
+
+- 3–5 headwear options.
+- 2–3 eyewear options.
+- 3 upper-body outfit styles.
+- Limited footwear variations.
+- Several color choices.
+- One signature victory animation per fighter.
+
+These are proposed content targets, not final production commitments.
+
+## 6.4 Detachable Accessories
+
+**Status: DEFERRED / OPTIONAL POLISH**
+
+Selected hats or glasses may detach during strong impacts.
+
+Detached cosmetics should generally use client-side visual effects and must not become damaging physics objects unless explicitly designed as gameplay props.
+
+## 6.5 Cosmetic Persistence
+
+**Status: PROPOSED**
+
+Save the last selected character and cosmetic loadout locally for offline use.
+
+An account-backed profile system may later synchronize owned cosmetics across devices.
+
+---
+
+# 7. CHARACTER PHYSICS ARCHITECTURE
+
+## 7.1 Balanced Wobbly Movement
+
+**Status: CONFIRMED**
+
+Character movement must remain responsive while visual body parts react with exaggerated inertia.
+
+The player's input determines movement intention. Physics and procedural animation create visible wobble.
+
+## 7.2 Three-Layer Architecture
+
+### Layer A — Core Controller
+
+Handles:
+
+- Movement.
+- Ground detection.
+- Jumping.
+- Acceleration.
+- Collision.
+- Balance reference.
+- Character orientation.
+
+### Layer B — Animated Skeleton
+
+Handles:
+
+- Walking and sprinting.
+- Head bobbing.
+- Torso sway.
+- Arm lag.
+- Hip wobble.
+- Foot placement.
+- Facial animation.
+- Character-specific gestures.
+
+### Layer C — Physical Ragdoll
+
+Handles:
+
+- Strong collision reactions.
+- Temporary knockdowns.
+- Falls.
+- Physical throws.
+- Jointed body movement.
+- Recovery preparation.
+
+## 7.3 Dynamic Hybrid Ragdoll
+
+**Status: CONFIRMED**
+
+Normal movement uses a stable controller and procedural animation.
+
+Strong impacts can activate a jointed ragdoll simulation.
+
+When ragdoll begins, the physics bodies inherit the character's current pose and momentum.
+
+During recovery, the controller is aligned with the physical body before normal movement resumes.
+
+## 7.4 Animation States
+
+Required animation categories:
+
+- Idle.
+- Walk.
+- Sprint.
+- Jump.
+- Airborne fall.
+- Landing.
+- Left punch.
+- Right punch.
+- Left-hand grab.
+- Right-hand grab.
+- Two-hand grab.
+- Carry.
+- Throw charge.
+- Throw release.
+- Stumble.
+- Ragdoll.
+- Recovery preparation.
+- Get up.
+- Ledge hang.
+- Elimination.
+- Victory.
+- Cinematic gestures.
+
+Animations should support layering so walking, grabbing, carrying, and facial expressions can operate simultaneously.
+
+## 7.5 Momentum-Based Collisions
+
+**Status: CONFIRMED**
+
+Collision outcomes depend on relative velocity, impact direction, effective mass, and balance.
+
+Expected behavior:
+
+- Slow contact produces a gentle push.
+- Running contact can cause stumbling.
+- High-energy collisions can cause knockdowns.
+- Heavy carried objects affect balance and impact.
+- Ragdoll bodies physically interact with nearby players and props.
+
+Impact forces must be limited to prevent unrealistic launching.
+
+---
+
+# 8. PROPOSED MOVEMENT TUNING
+
+**Status: PROPOSED — PLAYTEST REQUIRED**
+
+| Parameter | Initial Target |
+|---|---|
+| Walking speed | 3.8 m/s |
+| Sprinting speed | 5.8 m/s |
+| Ground acceleration | 18–24 m/s² |
+| Ground deceleration | 20–28 m/s² |
+| Jump height | Approximately 0.9 m |
+| Air steering | 35–45% of ground control |
+| Torso lean | Up to approximately 12° |
+| Turning response | 0.12–0.22 seconds |
+| Landing recovery | 0.15–0.35 seconds |
+
+These values assume a consistent character scale and must be recalibrated against the final rig.
+
+**Taglish Note:** Dapat ramdam na may bigat ang character, pero hindi delayed ang controls. Ang katawan lang ang parang nahuhuli sa movement.
+
+---
+
+# 9. THIRD-PERSON CAMERA
+
+## 9.1 Camera Requirements
+
+**Status: CONFIRMED**
+
+The camera follows behind the player's character.
+
+It supports mouse-controlled rotation and maintains visibility during combat.
+
+## 9.2 Proposed Camera Tuning
+
+- Distance: 4.5–5.5 meters.
+- Height offset: 1.5–1.8 meters.
+- Field of view: 65–75 degrees.
+- Horizontal rotation: 360 degrees.
+- Vertical rotation: constrained to comfortable angles.
+- Camera collision avoidance: enabled.
+- Follow smoothing: enabled.
+
+## 9.3 Contextual Camera Behavior
+
+- Zoom out slightly while carrying large objects.
+- Keep hazards visible during ledge hanging.
+- Stabilize camera orientation during ragdoll.
+- Allow camera rotation when knocked down.
+- Smoothly transition to spectator mode after elimination.
+
+Camera shake and motion effects must be configurable.
+
+---
+
+# 10. COMBAT CONTROLS
+
+## 10.1 Confirmed Interaction Design
+
+| Input | Action |
+|---|---|
+| WASD | Movement |
+| Mouse | Camera and aiming |
+| Shift | Sprint |
+| Space | Jump |
+| LMB hold | Left-hand grab |
+| RMB hold | Right-hand grab |
+| Both mouse buttons | Two-hand grabbing |
+| F tap, empty-handed | Pick up object |
+| F tap, carrying | Drop object |
+| F hold, carrying | Charge throw |
+| Release F after charge | Throw |
+| Q | Left punch |
+| E | Right punch |
+| Ctrl | Brace / crouch |
+| R | Recovery assistance |
+| Esc | Local pause/settings menu |
+
+**Status:** The F interaction behavior is confirmed. Other keybindings remain proposed defaults pending usability testing.
+
+Controls must be rebindable.
+
+## 10.2 Punching
+
+Punches are physical attacks that can cause:
+
+- Knockback.
+- Balance loss.
+- Stagger.
+- Temporary knockdown.
+- Consciousness reduction.
+
+Repeated low-impact hits must not create permanent stun locks.
+
+## 10.3 Proposed Punch Tuning
+
+- Punch cooldown: 0.35–0.55 seconds.
+- Light stagger: 0.2–0.4 seconds.
+- Heavy stagger: 0.5–0.8 seconds.
+- Knockdown: 1.0–1.8 seconds.
+- Get-up animation: 0.5–0.8 seconds.
+
+Exact attack impulses and damage values are not yet approved.
+
+---
+
+# 11. PHYSICS-ASSISTED STICKY HANDS
+
+## 11.1 Core Mechanic
+
+**Status: CONFIRMED**
+
+Both hands can independently grab valid targets.
+
+The player aims using the camera and activates the appropriate hand.
+
+The system assists target selection while respecting reach, geometry, and physics constraints.
+
+## 11.2 Valid Targets
+
+- Other players.
+- Movable objects.
+- Approved environmental surfaces.
+- Ledges.
+- Supported physical structures.
+
+## 11.3 Grab Lifecycle
+
+1. Free.
+2. Reaching.
+3. Attached.
+4. Strained.
+5. Released.
+6. Optional cooldown after forced release.
+
+## 11.4 Grab Rules
+
+- One attachment per hand.
+- Valid reach required.
+- No grabbing through solid walls.
+- Attachment force is limited.
+- Two-hand grips provide greater stability.
+- Counter-grabbing is allowed.
+- Strong opposing forces can break grips.
+- Knockdowns generally release ordinary grips.
+- Special ledge-hanging behavior may preserve a supported hand attachment.
+
+## 11.5 Proposed Reach and Timing
+
+- Reach distance: 0.9–1.2 meters.
+- Grab acquisition: 0.10–0.20 seconds.
+- Forced re-grab protection: approximately 0.5 seconds.
+
+## 11.6 Player-to-Player Interactions
+
+Supported interactions:
+
+- Dragging.
+- Pulling.
+- Counter-grabbing.
+- Two-hand holding.
+- Lifting.
+- Throwing.
+- Chain grabbing.
+- Ledge rescue or interference.
+
+The system must prevent unstable or infinite-force chains.
+
+---
+
+# 12. OBJECT PICKUP AND CHARGED THROWING
+
+## 12.1 F Interaction
+
+**Status: CONFIRMED**
+
+- Tap F to pick up.
+- Tap F while carrying to drop.
+- Hold F while carrying to charge.
+- Release F to throw.
+
+## 12.2 Proposed Charge Behavior
+
+- Hold threshold: 0.2 seconds.
+- Maximum charge time: 1.5 seconds.
+- Charge bar displays relative force.
+- Maximum charge is held until release.
+- Knockdown cancels the charge and releases the object.
+
+## 12.3 Throw Physics
+
+Throwing considers:
+
+- Charge level.
+- Object mass.
+- Character momentum.
+- Character balance.
+- Aim direction.
+- Object-specific impulse limits.
+
+Heavy objects should generally travel shorter distances than lightweight objects under comparable throwing conditions.
+
+## 12.4 Pickup Priority
+
+**Status: PROPOSED**
+
+The system selects a valid nearby object using camera aim and distance.
+
+Pickup must not forcibly override an occupied hand.
+
+## 12.5 Player Throwing
+
+Throwing another player is a separate sticky-hand interaction requiring a valid grip and sufficient physical leverage.
+
+The exact input for forcefully throwing another player remains an open usability decision.
+
+---
+
+# 13. ENVIRONMENTAL INTERACTIONS
+
+## 13.1 Selective Destruction
+
+**Status: CONFIRMED**
+
+Only designated environmental objects and structures can break.
+
+Four object classes:
+
+1. Static.
+2. Movable.
+3. Breakable.
+4. Interactive Hazard.
+
+## 13.2 Breakable Object Lifecycle
+
+- Intact.
+- Damaged.
+- Broken.
+
+Damage should result from qualifying impacts rather than arbitrary touch events.
+
+## 13.3 Destruction Synchronization
+
+Online, the authoritative server determines gameplay-relevant destruction.
+
+Small cosmetic debris may be simulated locally.
+
+Large numbers of synchronized fragments should be avoided.
+
+## 13.4 Destruction Reset
+
+**Status: CONFIRMED**
+
+Destroyed objects remain destroyed throughout the match.
+
+Moved furniture remains displaced unless affected by physics.
+
+Temporary hazards may expire.
+
+After the match, the arena returns to its original configured state.
+
+No destructible props respawn during active combat.
+
+## 13.5 Arena Reset Manager
+
+The planned reset system restores:
+
+- Object positions and rotations.
+- Object durability.
+- Broken/intact states.
+- Physics velocities.
+- Temporary hazards.
+- Grab attachments.
+- Scheduled arena events.
+- Player spawn states.
+
+The system should reset the existing arena without unnecessarily reloading the entire Three.js scene.
+
+---
+
+# 14. BULALO BREAKDOWN — FIRST FEATURED ARENA
+
+## 14.1 Overview
+
+**Status: CONFIRMED FIRST MAP DIRECTION**
+
+Bulalo Breakdown is a Filipino roadside carinderia arena inspired by a comedic food-order misunderstanding.
+
+A peaceful meal escalates into a chaotic physical brawl.
+
+## 14.2 Environment
+
+- Roadside carinderia.
+- Plastic dining chairs.
+- Movable tables.
+- Food service counter.
+- Cooking area.
+- Side alley.
+- Drainage canal.
+- Raised dining platform.
+
+## 14.3 Proposed Map Dimensions
+
+Approximately 20 × 18 meters for the initial blockout.
+
+Actual dimensions will be adjusted during camera and combat testing.
+
+## 14.4 Gameplay Zones
+
+**Central Dining Area:** Main combat space.
+
+**Kitchen Counter:** Heavy-object pickup area.
+
+**Side Alley:** Narrow movement and grappling area.
+
+**Drainage Edge:** Primary environmental elimination hazard.
+
+**Raised Platform:** Chaos Finale hazard area.
+
+## 14.5 Interactive Props
+
+| Object | Class | Gameplay |
+|---|---|---|
+| Monobloc chair | Movable / Breakable | Throw, swing, stagger |
+| Dining table | Movable / Breakable | Tip, block, collapse |
+| Serving tray | Movable | Fast low-impact throwable |
+| Kaldero | Heavy movable | Strong impact, short range |
+| Water pitcher | Movable / Hazard | Creates slippery spill |
+| Plastic crate | Movable / Breakable | Throw and scatter |
+| Decorative bowls | Mostly cosmetic | Limited interactions |
+
+## 14.6 Primary Hazard: Drainage Canal
+
+Players can fall toward the canal.
+
+A valid ledge grab may prevent elimination.
+
+Players can attempt to climb back.
+
+Elimination occurs only after crossing the configured recovery boundary.
+
+## 14.7 Secondary Hazard: Water Spills
+
+Water spills reduce traction.
+
+They increase the difficulty of stopping and turning, especially while sprinting.
+
+They do not automatically knock players down.
+
+## 14.8 Chaos Finale
+
+**Status: PROPOSED**
+
+At approximately three minutes:
+
+1. An announcement warns players.
+2. Selected platform sections begin visibly cracking.
+3. Warning effects identify unsafe sections.
+4. Sections collapse after a defined delay.
+5. Remaining safe space encourages direct confrontation.
+
+The event must be synchronized and predictable.
+
+---
+
+# 15. BULALO BREAKDOWN CINEMATIC
+
+## 15.1 Cinematic Concept
+
+**Status: CONFIRMED**
+
+Each map has its own cinematic introduction.
+
+Bulalo Breakdown begins with a mistaken food order and escalates into an argument.
+
+## 15.2 Proposed Duration
+
+15–20 seconds.
+
+## 15.3 Cinematic Storyboard
+
+**0:00–0:03 — Establishing Shot**
+
+Camera introduces the carinderia.
+
+Ambient sounds include conversations, cooking, and passing street activity.
+
+**0:03–0:06 — Wrong Order**
+
+A bowl of noodles is placed on the table.
+
+The camera emphasizes the unexpected food.
+
+**0:06–0:12 — Argument**
+
+The customer complains.
+
+Another character offers a ridiculous explanation.
+
+**0:12–0:16 — Physical Comedy**
+
+A fighter stands up aggressively, knocks over a chair, and causes a chain reaction.
+
+**0:16–0:20 — Brawl Transition**
+
+The camera pulls back.
+
+An announcer introduces the fight.
+
+The cinematic transitions into gameplay.
+
+## 15.4 Original Sample Dialogue
+
+Customer: "Boss! Hindi 'to yung order ko ah!"
+
+Server: "Bakit? Mainit naman ah!"
+
+Customer: "Eh noodles 'to!"
+
+Server: "May sabaw din naman!"
+
+Another Fighter: "HOY! Sino nanghagis?!"
+
+Announcer: "RAMBULAN NAAAA!"
+
+**Taglish Note:** Ang comedy ay dapat manggaling sa timing, facial expressions, at physics. Hindi kailangan sobrang habang dialogue.
+
+## 15.5 Dynamic Cast System
+
+The cinematic uses roles instead of fixed characters:
+
+- Customer.
+- Server.
+- Instigator.
+- Bystander.
+
+Selected fighters can fill these roles.
+
+Unused roles may be filled by non-combat NPCs.
+
+## 15.6 Cinematic Synchronization
+
+Online cinematics begin at a synchronized server-authorized time.
+
+Gameplay controls remain disabled until the combat countdown.
+
+Cinematic prop effects must not create unfair gameplay starting conditions.
+
+The arena enters combat using validated initial positions and prop states.
+
+## 15.7 Cinematic Skipping
+
+**Status: PROPOSED**
+
+Private rooms may use skip voting.
+
+Offline mode may permit immediate skipping.
+
+Public matches should use a synchronized skip policy.
+
+---
+
+# 16. CINEMATIC SPECTATOR SYSTEM
+
+## 16.1 Core Spectator Experience
+
+**Status: CONFIRMED**
+
+Eliminated players remain in the match as spectators.
+
+Spectators cannot affect active gameplay.
+
+## 16.2 Camera Modes
+
+**Follow Camera:** Tracks a selected surviving player.
+
+**Cinematic Camera:** Frames interesting physical interactions.
+
+**Free Camera:** Allows bounded camera movement.
+
+## 16.3 Camera Event Priorities
+
+- Near-elimination events.
+- Multiple-player collisions.
+- Grabbing and throwing.
+- Final two fighters.
+- Final elimination.
+
+Camera transitions must avoid excessive switching and motion sickness.
+
+## 16.4 Elimination Presentation
+
+Environmental eliminations emphasize the fall or hazard.
+
+Combat eliminations emphasize the finishing impact.
+
+A brief local slow-motion effect may be used.
+
+The live online match must not freeze because one player was eliminated.
+
+## 16.5 Spectator Voice
+
+Eliminated players use a separate spectator voice channel.
+
+Spectator-to-active voice communication is blocked during active combat by default.
+
+---
+
+# 17. ONLINE MULTIPLAYER
+
+## 17.1 Confirmed Modes
+
+**Private Rooms**
+
+Players create or join a room using a code.
+
+**Public Quick Play**
+
+Players automatically join suitable public waiting rooms.
+
+## 17.2 Initial Multiplayer Scope
+
+**Status: PROPOSED**
+
+Private four-player rooms are implemented and validated before public matchmaking.
+
+Public Quick Play is introduced after the private multiplayer architecture is reliable.
+
+## 17.3 Room Features
+
+- Secure room codes.
+- Character selection.
+- Duplicate character support.
+- Cosmetic loadouts.
+- Map voting or host selection.
+- Ready/unready.
+- Player list.
+- Voice settings.
+- Host permissions.
+- Rematch voting.
+- Reconnection handling.
+
+## 17.4 Room Lifecycle
+
+Waiting → Ready Check → Loading → Cinematic → Combat → Results → Rematch or Next Map.
+
+Pause is a substate of active combat.
+
+## 17.5 Matchmaking Requirements
+
+Public matchmaking prioritizes:
+
+- Compatible game version.
+- Available room capacity.
+- Region and latency.
+- Server availability.
+- Waiting time.
+
+Skill-based matchmaking is deferred.
+
+## 17.6 Host Migration
+
+If a private room host disconnects, host permissions should transfer to an eligible remaining player.
+
+The dedicated server remains authoritative over gameplay.
+
+## 17.7 Reconnection
+
+**Status: PROPOSED**
+
+Initial reconnect grace period: approximately 20 seconds.
+
+A disconnected player must not become permanently invulnerable or prevent match completion.
+
+The exact disconnected-body behavior requires further testing.
+
+---
+
+# 18. VOICE CHAT
+
+## 18.1 Voice Direction
+
+**Status: CONFIRMED**
+
+The game includes optional in-game voice communication.
+
+Proximity voice is used during active matches.
+
+## 18.2 Proposed Voice Routing
+
+| State | Voice Channel |
+|---|---|
+| Lobby | Shared lobby voice |
+| Cutscene | Duck or mute voice according to settings |
+| Active match | Proximity voice |
+| Spectator | Separate spectator voice |
+| Pause | Voice remains available |
+| Results | Shared room voice |
+
+## 18.3 Voice Features
+
+- Microphone permission.
+- Voice activation.
+- Optional push-to-talk.
+- Input device selection.
+- Volume control.
+- Noise suppression.
+- Speaking indicator.
+- Mute and block.
+- Report controls.
+- Optional voice-reactive facial animation.
+
+## 18.4 Proposed Proximity Range
+
+Approximately 12–18 meters, with gradual volume falloff.
+
+The final range depends on arena size and testing.
+
+## 18.5 Safety and Privacy
+
+Microphone access requires explicit permission.
+
+Voice is not recorded by default.
+
+Players can disable voice entirely.
+
+Public rooms require appropriate moderation and reporting mechanisms.
+
+---
+
+# 19. SYNCHRONIZED PAUSE SYSTEM
+
+## 19.1 Confirmed Behavior
+
+Online matches support synchronized pause and resume with a visible three-second countdown.
+
+## 19.2 Pause Sequence
+
+1. Player opens the local Esc menu.
+2. Eligible player requests a global pause.
+3. Required authorization is obtained.
+4. All players see 3–2–1.
+5. The server freezes gameplay at an authoritative simulation boundary.
+6. Voice remains available.
+7. Resume is authorized.
+8. All players see 3–2–1.
+9. Gameplay resumes simultaneously.
+
+## 19.3 Proposed Permissions
+
+**Private rooms:** Host-controlled or majority-vote pause.
+
+**Public Quick Play:** Global player-requested pause disabled initially to prevent abuse.
+
+**Offline:** Player can pause freely.
+
+## 19.4 Proposed Limits
+
+Private online matches may have:
+
+- A maximum pause duration.
+- Request cooldowns.
+- A limit on repeated requests.
+- Automatic resume timeout.
+
+Exact values remain open for testing.
+
+---
+
+# 20. OFFLINE AI PRACTICE
+
+## 20.1 Core Requirements
+
+**Status: CONFIRMED**
+
+Offline Practice supports AI-controlled fighters using the same combat mechanics as human players.
+
+## 20.2 AI Difficulties
+
+**Easy:** Slower reactions and simple attacks.
+
+**Normal:** Balanced movement, grabbing, throwing, and hazard awareness.
+
+**Hard:** Better positioning, more consistent counter-grabs, and improved tactical decisions.
+
+## 20.3 AI Design Principles
+
+AI must respect:
+
+- The same collision rules.
+- The same grab reach.
+- The same movement limits.
+- The same knockout conditions.
+- The same environmental hazards.
+
+AI should not receive hidden strength or durability advantages.
+
+## 20.4 Offline Availability
+
+Offline play should work after necessary assets are cached or installed.
+
+A service-worker/PWA approach is a proposed implementation strategy, not yet approved as a technical requirement.
+
+---
+
+# 21. USER INTERFACE AND EXPERIENCE
+
+## 21.1 Visual Direction
+
+The interface should reflect a playful Filipino street-comedy identity.
+
+Recommended characteristics:
+
+- Bold, readable typography.
+- Colorful cartoon accents.
+- Large primary actions.
+- Clear character portraits.
+- Minimal gameplay HUD.
+- Responsive layout.
+- Accessible settings.
+
+## 21.2 Character Selection
+
+Players can:
+
+- Choose a fighter.
+- Preview a 3D model.
+- Rotate and zoom the preview.
+- Customize outfits and accessories.
+- Preview signature animations.
+- Confirm their selection.
+- Return to the lobby and ready up.
+
+## 21.3 Gameplay HUD
+
+Required information:
+
+- Players remaining.
+- Match timer.
+- Throw charge indicator.
+- Contextual pickup/grab prompts.
+- Voice speaking indicators.
+- Elimination notifications.
+- Pause status.
+
+## 21.4 Results Screen
+
+Displays:
+
+- Winner.
+- Character victory animation.
+- Eliminations.
+- Successful grabs.
+- Survival time.
+- Optional funniest-moment highlight.
+- Rematch and navigation options.
+
+---
+
+# 22. TECHNICAL ARCHITECTURE
+
+## 22.1 Proposed Technology Stack
+
+| Component | Technology |
+|---|---|
+| Rendering | Three.js |
+| Language | TypeScript |
+| Build tooling | Vite |
+| Physics | Rapier 3D |
+| Assets | Blender / GLB |
+| Animation | Three.js animation system |
+| Server | Node.js |
+| Multiplayer rooms | Colyseus |
+| Voice | WebRTC-based solution |
+| Audio | Web Audio / Howler.js |
+
+These are recommended technical choices, not completed integrations.
+
+## 22.2 Physics Architecture
+
+The game should use a fixed-step physics simulation.
+
+Gameplay physics, visual animation, and networking must remain logically separated.
+
+## 22.3 Multiplayer Authority
+
+The server validates:
+
+- Player movement.
+- Combat outcomes.
+- Grab attachments.
+- Throw impulses.
+- Object destruction.
+- Environmental eliminations.
+- Match state.
+- Winner determination.
+
+Clients handle local presentation, camera behavior, and appropriate input prediction.
+
+## 22.4 Physics Networking
+
+Full ragdoll replication can be expensive.
+
+The implementation should evaluate:
+
+- Simplified replicated body states.
+- Selective joint synchronization.
+- Event-driven state changes.
+- Interpolation.
+- Client-side cosmetic animation.
+- Authoritative collision outcomes.
+
+No assumption should be made that separate physics simulations will remain perfectly deterministic across devices.
+
+---
+
+# 23. PERFORMANCE TARGETS
+
+**Status: PROPOSED**
+
+| Category | Initial Target |
+|---|---|
+| Desktop rendering | 60 FPS |
+| Physics timestep | Fixed 60 Hz |
+| Initial online capacity | 4 players |
+| Long-term capacity | Up to 8 players |
+| Active dynamic props | Approximately 20–30 |
+| Breakable props | Approximately 8–12 |
+| Gameplay fragments per break | 0–4 |
+| Persistent slippery areas | Approximately 3 |
+| First map | Bulalo Breakdown |
+
+Actual budgets must be validated on agreed target hardware and network conditions.
+
+Performance testing should monitor:
+
+- Physics step duration.
+- CPU utilization.
+- GPU frame time.
+- Draw calls.
+- Memory consumption.
+- Network bandwidth.
+- Latency.
+- Jitter.
+- Packet loss.
+- Grab synchronization.
+- Ragdoll recovery stability.
+
+---
+
+# 24. DEVELOPMENT ROADMAP
+
+## Milestone 1 — Physics Playground
+
+**Objective:** Validate the core character and interaction systems.
+
+Deliverables:
+
+- Placeholder character.
+- Third-person camera.
+- Movement and jumping.
+- Wobbly animation.
+- Momentum collisions.
+- Independent hand grabbing.
+- Object pickup/drop.
+- Charged throwing.
+- Basic punches.
+- Ragdoll and recovery.
+- Simple elimination area.
+
+**Exit condition:** Two fighters can interact reliably in a local physics test arena.
+
+## Milestone 2 — Combat Vertical Slice
+
+**Objective:** Establish satisfying combat.
+
+Deliverables:
+
+- Hybrid elimination.
+- Balance and consciousness behavior.
+- Counter-grabbing.
+- Two-hand lifting.
+- Ledge recovery.
+- Knockout presentation.
+- Initial combat balancing.
+
+**Exit condition:** Combat is understandable, responsive, and does not suffer from persistent grab locks or physics explosions.
+
+## Milestone 3 — Bulalo Breakdown
+
+**Objective:** Produce the first complete arena.
+
+Deliverables:
+
+- Carinderia environment.
+- Interactive props.
+- Selective destruction.
+- Water spills.
+- Drainage hazard.
+- Chaos Finale.
+- Per-match reset.
+- Map cinematic.
+
+**Exit condition:** A complete local match can be played from introduction to results.
+
+## Milestone 4 — Character and UI Systems
+
+Deliverables:
+
+- Three initial fighters.
+- Character selection.
+- Outfit customization.
+- Duplicate characters.
+- Lobby presentation.
+- Match HUD.
+- Results screen.
+
+## Milestone 5 — Offline AI
+
+Deliverables:
+
+- AI navigation.
+- Basic combat behavior.
+- Object interaction.
+- Hazard awareness.
+- Difficulty settings.
+- Offline availability.
+
+## Milestone 6 — Private Multiplayer
+
+Deliverables:
+
+- Room creation and joining.
+- Ready-up.
+- Synchronized cinematics.
+- Authoritative combat.
+- Physics synchronization.
+- Reconnection handling.
+- Host migration.
+- Four-player stress testing.
+
+## Milestone 7 — Social Features
+
+Deliverables:
+
+- Proximity voice.
+- Voice settings.
+- Cinematic Spectator.
+- Spectator voice routing.
+- Synchronized pause.
+- Rematch flow.
+
+## Milestone 8 — Public Quick Play
+
+Deliverables:
+
+- Public room discovery.
+- Automatic matchmaking.
+- Regional routing.
+- Public room protections.
+- Error handling.
+- Matchmaking QA.
+
+## Milestone 9 — Production Polish
+
+Deliverables:
+
+- Performance optimization.
+- Animation polish.
+- Audio and visual effects.
+- Accessibility review.
+- Security testing.
+- Multiplayer load testing.
+- Final release readiness assessment.
+
+---
+
+# 25. QUALITY ASSURANCE
+
+## 25.1 Movement Tests
+
+- No random falls during normal walking.
+- No uncontrolled turning.
+- Stable camera tracking.
+- Predictable jump behavior.
+
+## 25.2 Grabbing Tests
+
+- Both hands work independently.
+- Valid targets are acquired consistently.
+- No grabbing through walls.
+- No permanent grab locks.
+- Stable counter-grabbing.
+- Stable chain grabbing.
+
+## 25.3 Ragdoll Tests
+
+- Correct momentum inheritance.
+- No severe joint explosions.
+- Reliable recovery.
+- No recovery inside solid geometry.
+- Stable transitions near ledges.
+
+## 25.4 Throwing Tests
+
+- Tap F picks up.
+- Tap F drops.
+- Hold F charges.
+- Release F throws.
+- Throw direction is understandable.
+- Heavy objects behave differently from light objects.
+
+## 25.5 Arena Tests
+
+- Destruction synchronizes.
+- Hazards provide warnings.
+- Broken furniture does not permanently trap players.
+- Elimination boundaries are reliable.
+- Arena reset restores the intended initial state.
+
+## 25.6 Multiplayer Tests
+
+- Players see consistent combat outcomes.
+- Grab events synchronize.
+- Disconnects do not break match completion.
+- Pause/resume is synchronized.
+- Cutscenes begin consistently.
+- Winner detection is authoritative.
+- Voice channels respect player state.
+
+---
+
+# 26. PRODUCTION RISKS
+
+## Risk A — Ragdoll Networking Complexity
+
+**Mitigation:** Prototype server-authoritative physical interactions early and minimize unnecessary rigid-body replication.
+
+## Risk B — Physics Instability
+
+**Mitigation:** Use simplified colliders, bounded impulses, stable constraints, and controlled ragdoll transitions.
+
+## Risk C — Browser Performance
+
+**Mitigation:** Profile representative hardware and limit expensive dynamic objects, effects, and draw calls.
+
+## Risk D — Scope Expansion
+
+**Mitigation:** Maintain a locked core design baseline and separate later features into a backlog.
+
+## Risk E — Public Voice Moderation
+
+**Mitigation:** Optional microphone access, mute/block/report features, and appropriate public-room safety controls.
+
+## Risk F — Public Figure and Meme References
+
+**Mitigation:** Create original fictional characters and dialogue. Obtain necessary permissions for protected likenesses, audio, branding, or other third-party material.
+
+---
+
+# 27. FUTURE FEATURE BACKLOG
+
+**Status: DEFERRED**
+
+Potential future additions:
+
+- Additional Filipino-themed maps.
+- More original fictional fighters.
+- Eight-player rooms after performance validation.
+- Expanded cosmetic collections.
+- Additional victory animations.
+- Seasonal events.
+- Advanced replay tools.
+- Match highlight exports.
+- Controller support.
+- Mobile browser support.
+- More game modes.
+- Cosmetic progression.
+- Expanded spectator interactions.
+
+These features must not delay the first validated playable experience.
+
+---
+
+# 28. OPEN DESIGN AND ENGINEERING QUESTIONS
+
+The following decisions remain unresolved and must not be treated as finalized:
+
+1. Exact player mass, collider dimensions, and joint limits.
+2. Final punch impulse and knockout thresholds.
+3. Precise grip strength and escape behavior.
+4. Dedicated input for throwing another grabbed player.
+5. Exact pickup hand-selection rules.
+6. Final Chaos Finale timing.
+7. Final public matchmaking server regions.
+8. Voice infrastructure and hosting provider.
+9. Multiplayer physics replication strategy.
+10. Final target hardware specification.
+11. Final cosmetic persistence approach.
+12. Detailed public moderation and identity requirements.
+13. Reconnection behavior for disconnected fighters.
+14. Final spectator replay scope.
+15. Whether additional modes are included in the first public release.
+
+These should be resolved through technical spikes, prototype testing, and explicit team approval.
+
+---
+
+# 29. FIRST PLAYABLE DEFINITION OF DONE
+
+The first technical playable is successful when:
+
+- A character can move responsively.
+- The third-person camera remains stable.
+- The character visibly wobbles.
+- Momentum collisions produce understandable reactions.
+- Both hands can grab independently.
+- Objects can be picked up, dropped, and thrown.
+- Punches produce physical reactions.
+- Knocked-down characters recover reliably.
+- Players can be eliminated correctly.
+- The test arena can reset without errors.
+- Core gameplay remains stable during repeated testing.
+
+The first complete vertical slice adds:
+
+- Bulalo Breakdown.
+- A cinematic introduction.
+- Selective destruction.
+- Hybrid elimination.
+- Character selection.
+- Offline opponents.
+- Results and rematch.
+
+Private multiplayer, proximity voice, Cinematic Spectator, and public Quick Play are subsequent production milestones.
+
+---
+
+# 30. DESIGN BASELINE AND CHANGE CONTROL
+
+This document establishes the approved pre-production direction for PINOY BRAWL.
+
+Confirmed gameplay decisions should not be silently changed during implementation.
+
+Any proposed modification to a confirmed mechanic should include:
+
+- The current behavior.
+- The proposed behavior.
+- The reason for the change.
+- Gameplay consequences.
+- Technical consequences.
+- Multiplayer implications.
+- Required approval.
+
+Proposed numerical tuning may change after documented playtesting.
+
+No code, assets, deployment configuration, or production systems are authorized for modification by this document alone.
+
+---
+
+# FINAL CREATIVE DIRECTION
+
+PINOY BRAWL should feel like an unpredictable Filipino comedy episode that becomes a physics-driven multiplayer fight.
+
+Its success depends on three things:
+
+**Responsive Controls. Funny Physics. Memorable Filipino Identity.**
+
+*Taglish Team Note:*
+
+Hindi natin kailangang gawing sobrang complicated ang game para maging masaya. Ang tunay na magic ay kapag simpleng interaction lang—isang suntok, isang hawak, isang upuang lumilipad—nagiging unforgettable moment dahil sa physics, environment, at reactions ng mga players.
+
+**End of Master GDD v3.0 — Pre-production Design Baseline**

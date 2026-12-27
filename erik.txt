@@ -1,0 +1,125 @@
+# PINOY BRAWL — ENVIRONMENT & PROPS ASSIGNMENT
+
+**Role:** 3D Environment / Props Developer  
+**Assigned Map:** Bulalo Breakdown  
+**Priority:** HIGH  
+**Current Phase:** Asset Pre-production
+
+## Your Responsibility
+
+You are responsible for creating the 3D environment and interactive props for our first map, **Bulalo Breakdown**.
+
+The map is a stylized Filipino roadside carinderia where players fight using wobbly physics, grab objects, throw furniture, and interact with environmental hazards.
+
+## 1. Assigned Working Folders
+
+Use these folders for your Blender source files:
+
+```text
+assets-source/
+└── environments/
+    └── bulalo_breakdown/
+        ├── blockout/
+        ├── buildings/
+        ├── props/
+        ├── textures/
+        └── destruction/
+```
+
+Exported game-ready assets should eventually go into:
+
+```text
+apps/client/public/assets/maps/
+apps/client/public/assets/props/
+```
+
+Do not modify existing gameplay or server code.
+
+## 2. First Assignment — Arena Blockout
+
+Create a basic 3D layout of the Bulalo Breakdown map.
+
+**Proposed dimensions:** 20 × 18 meters.
+
+Required areas:
+- Central dining area.
+- Kitchen and food counter.
+- Side alley.
+- Drainage canal.
+- Raised dining platform.
+- Four player spawn locations.
+
+Use simple geometry first. Do not create a fully detailed environment until the blockout is approved.
+
+## 3. Required Props
+
+Create the following as separate reusable models:
+
+| Asset | Function |
+|---|---|
+| Monobloc chair | Pickup, throwable, breakable |
+| Dining table | Movable, breakable |
+| Serving tray | Lightweight throwable |
+| Kaldero | Heavy throwable |
+| Water pitcher | Pickup, creates slippery spill |
+| Plastic crate | Movable, breakable |
+
+Prioritize the **monobloc chair and dining table** first.
+
+## 4. Art Direction
+
+- Stylized 3D cartoon graphics.
+- Filipino street and carinderia identity.
+- Colorful but visually readable.
+- Exaggerated proportions.
+- Lightweight geometry suitable for Three.js.
+- Avoid unnecessary realistic details.
+
+## 5. Technical Requirements
+
+- Model in Blender.
+- Keep editable `.blend` source files.
+- Export game-ready `.glb` models.
+- Use metric units.
+- Keep separate objects for interactive props.
+- Apply appropriate transforms before export.
+- Use sensible origins and pivots.
+- Avoid excessive polygon counts.
+- Use reusable materials and textures.
+- Do not bake collision physics into visual models.
+
+## 6. Destruction System
+
+Our game uses **Selective Destruction**.
+
+Prepare intact and broken variants for designated breakable objects.
+
+Examples:
+- `monobloc_chair_intact.glb`
+- `monobloc_chair_broken.glb`
+- `dining_table_intact.glb`
+- `dining_table_broken.glb`
+
+Do not create excessive physics fragments.
+
+## 7. First Deliverables
+
+Submit:
+
+1. Bulalo Breakdown greybox arena.
+2. One monobloc chair model.
+3. One dining table model.
+4. Blender source files.
+5. GLB exports.
+6. Screenshots of the models and arena.
+
+## 8. Restrictions
+
+- Do not modify gameplay logic.
+- Do not modify physics configuration.
+- Do not modify multiplayer code.
+- Do not rename existing project folders.
+- Do not modify the approved GDD.
+- Do not push unfinished assets directly into the main branch without review.
+
+**Goal:** Produce modular, optimized, physics-ready Filipino environment assets for integration into PINOY BRAWL.

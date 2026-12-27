@@ -1,0 +1,172 @@
+# PINOY BRAWL — CHARACTER & COSMETICS ASSIGNMENT
+
+**Role:** 3D Character Artist / Animator  
+**Priority:** HIGH  
+**Current Phase:** Asset Pre-production
+
+## Your Responsibility
+
+You are responsible for creating the stylized wobbly characters, shared character skeleton, outfits, and cosmetic accessories for PINOY BRAWL.
+
+Our game uses **Balanced Wobbly Movement, Dynamic Hybrid Ragdoll, and Physics-Assisted Sticky Hands**.
+
+Characters must support movement, punching, grabbing, throwing, ragdoll, and recovery.
+
+## 1. Assigned Working Folders
+
+Use:
+
+```text
+assets-source/
+└── characters/
+    ├── base_humanoid/
+    │   ├── models/
+    │   ├── rig/
+    │   └── animations/
+    │
+    ├── nani_pakyaw/
+    ├── buni_fouler/
+    ├── nice_gondo/
+    │
+    └── cosmetics/
+        ├── headwear/
+        ├── eyewear/
+        ├── outfits/
+        ├── footwear/
+        └── accessories/
+```
+
+Exported assets should eventually go into:
+
+```text
+apps/client/public/assets/characters/
+apps/client/public/assets/animations/
+```
+
+Do not modify gameplay or multiplayer code.
+
+## 2. First Assignment — Shared Base Humanoid
+
+Before creating the three final fighters, create **one reusable wobbly humanoid model**.
+
+### Visual Requirements
+
+- Oversized head.
+- Rounded torso.
+- Large hands.
+- Flexible-looking arms.
+- Short stylized legs.
+- Broad feet.
+- Exaggerated cartoon proportions.
+- Original visual identity.
+
+### Technical Requirements
+
+- Blender source file.
+- GLB export.
+- Shared humanoid skeleton.
+- Separate left and right hand bones.
+- Shoulder, elbow, hip, knee, and foot bones.
+- Clean skinning and weight painting.
+- Consistent model scale.
+- Neutral rest pose.
+- Compatible with procedural animation and IK.
+
+**Proposed height:** 1.8 meters, subject to gameplay integration approval.
+
+Do not finalize the rig naming convention or forward axis without coordinating with the gameplay developer.
+
+## 3. Character Roster
+
+### Nani Pakyaw
+- Compact boxing-inspired silhouette.
+- Oversized bandaged fists.
+- Boxing shorts.
+- Confident idle animation.
+- Signature shadowboxing.
+
+### Buni Fouler
+- Exaggerated rounded lower-body silhouette.
+- Oversized shirt.
+- Strong hip wobble.
+- Funny walking and running animations.
+
+### Nice Gondo
+- Long-looking stylized legs.
+- Horseshoe-inspired footwear.
+- Awkward hopping animation.
+- Dramatic foot-stomp victory pose.
+
+All characters must share equivalent gameplay collision dimensions, reach, mass, and combat statistics.
+
+## 4. Cosmetic System
+
+Create modular cosmetics for:
+
+- Headwear.
+- Eyewear.
+- Upper-body clothing.
+- Lower-body clothing.
+- Footwear.
+- Shoulder accessories.
+- Color variants.
+
+Cosmetics must not change gameplay physics.
+
+Initial suggested accessories:
+- Salakot.
+- Baseball cap.
+- Oversized sunglasses.
+- Sando.
+- Jersey.
+- Pambahay shorts.
+- Tsinelas.
+
+## 5. Animation Requirements
+
+The shared rig should eventually support:
+
+- Idle.
+- Walk.
+- Sprint.
+- Jump.
+- Left and right punch.
+- Left and right grab.
+- Carry.
+- Throw charge and release.
+- Stumble.
+- Get up.
+- Ledge hang.
+- Victory animations.
+
+Do not produce the full animation library immediately.
+
+**First animation target:** Idle and Walk.
+
+Ragdoll simulation will be handled by the gameplay physics system, not baked into the character model.
+
+## 6. First Deliverables
+
+Submit:
+
+1. One base humanoid model.
+2. Shared skeleton.
+3. Idle animation.
+4. Walk animation.
+5. Blender source file.
+6. GLB export.
+7. Front, side, and back screenshots.
+
+After approval, proceed with character variations and cosmetics.
+
+## 7. Restrictions
+
+- Do not modify gameplay logic.
+- Do not modify Rapier physics code.
+- Do not modify multiplayer code.
+- Do not change the approved GDD.
+- Do not create near-identical copies of real celebrities.
+- Do not change the shared rig without team approval.
+- Do not push unfinished character assets directly into main without review.
+
+**Goal:** Create a reusable, optimized, physics-compatible character system that supports all future PINOY BRAWL fighters.
