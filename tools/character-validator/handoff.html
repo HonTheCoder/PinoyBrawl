@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>GLB review · Pinoy Brawl</title>
+    <link rel="stylesheet" href="./gait.css" />
+    <link rel="stylesheet" href="./handoff.css" />
+  </head>
+  <body>
+    <header>
+      <div><strong>PINOY BRAWL</strong><span>Character Studio</span></div>
+      <div><a href="./">Rig viewer</a><a href="./gait.html">Foot contact</a></div>
+    </header>
+    <main>
+      <small>06 &nbsp; / &nbsp; DEVELOPER HANDOFF</small>
+      <h1>Base humanoid</h1>
+      <p id="status" role="status">Checking the GLB…</p>
+      <article>
+        <div id="stage" aria-label="Three.js preview of the exported clips"></div>
+        <div class="controls">
+          <button id="pause" disabled>Pause</button>
+          <select id="mode" aria-label="Animation">
+            <option value="all">All clips</option>
+            <option>Idle</option>
+            <option>Walk</option>
+            <option>Run</option>
+          </select>
+          <select id="count" aria-label="Preview size">
+            <option value="3">3 fighters</option>
+            <option value="1">1 fighter</option>
+            <option value="4">4 fighters</option>
+            <option value="8">8 fighters</option>
+          </select>
+          <span id="stats"></span>
+          <a id="download" download="base-humanoid.glb" hidden>Download GLB</a>
+        </div>
+      </article>
+      <p class="note">
+        Each fighter has its own skeleton and mixer. All share the same geometry and material. Counts apply to
+        this preview’s color pass.
+      </p>
+    </main>
+    <script type="module" src="./handoff.mjs"></script>
+  </body>
+</html>

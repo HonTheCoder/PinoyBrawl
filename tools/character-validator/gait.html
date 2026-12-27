@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Foot contact · Pinoy Brawl</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./gait.css" />
+  </head>
+  <body>
+    <header>
+      <div><strong>PINOY BRAWL</strong><span>Character Studio</span></div>
+      <a href="./">Back to viewer</a>
+    </header>
+    <main>
+      <small>05.1 &nbsp; / &nbsp; ANIMATION VALIDATION</small>
+      <h1>Does the planted foot stay put?</h1>
+      <p>
+        Follow the selected shoe from landing to lift-off. The dotted line marks where it landed. Choose a
+        Walk rate to revisit the original speed test.
+      </p>
+      <section class="panes">
+        <article>
+          <div class="title">
+            <div>
+              <small id="ref-label">WALK</small>
+              <h2 id="natural">Clip speed</h2>
+            </div>
+            <b>1×</b>
+          </div>
+          <div class="scene"></div>
+          <div class="readout"><span>Shoe drift</span><strong id="baseline">—</strong></div>
+        </article>
+        <article>
+          <div class="title">
+            <div>
+              <small>GAMEPLAY TARGET</small>
+              <h2 id="target">Controller speed</h2>
+            </div>
+            <select id="rate" aria-label="Animation and playback rate at gameplay speed"></select>
+          </div>
+          <div class="scene"></div>
+          <div class="readout"><span>Shoe drift</span><strong id="result">—</strong></div>
+        </article>
+      </section>
+      <div class="controls">
+        <button id="play" disabled>Replay</button>
+        <label for="progress">Stance</label>
+        <input id="progress" type="range" min="0" max="1000" value="1000" disabled />
+        <output id="percent" for="progress">100%</output>
+        <select id="foot" aria-label="Foot">
+          <option value="0">Left shoe</option>
+          <option value="1">Right shoe</option>
+        </select>
+      </div>
+      <p id="info" role="status">Loading the review GLB…</p>
+      <p id="replay-note" class="note"></p>
+      <p class="note">
+        Grid marks are 25 cm apart. Replay stretches each plant to two seconds for comparison. Only the viewer
+        moves the model through space.
+      </p>
+    </main>
+    <script type="module" src="./gait.mjs"></script>
+  </body>
+</html>

@@ -1,0 +1,81 @@
+#stage {
+  height: clamp(340px, 55vh, 620px);
+  position: relative;
+  background: radial-gradient(ellipse at 50% 25%, #fffdf6, #e6eef4);
+}
+#stage canvas {
+  inset: 0;
+  pointer-events: none;
+}
+.cell {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  padding-bottom: 10px;
+  color: #172744;
+  font-size: clamp(13px, 1.15vw, 18px);
+  font-weight: 700;
+}
+.cell::before {
+  position: absolute;
+  content: '';
+  width: var(--shadow);
+  height: 9%;
+  top: 80%;
+  background: radial-gradient(ellipse, #233c5b40, transparent 70%);
+}
+.cell span {
+  font:
+    600 13px Consolas,
+    monospace;
+  margin-left: 10px;
+  color: #52667a;
+  align-self: end;
+  line-height: 1.6;
+}
+.controls {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#stats {
+  margin-left: auto;
+  font-weight: 500;
+  color: #52667a;
+}
+#download {
+  background: #172744;
+  color: white;
+  margin-left: 10px;
+}
+@media (max-width: 760px) {
+  header div {
+    gap: 5px;
+  }
+  header {
+    gap: 5px;
+  }
+  #stage {
+    height: 460px;
+  }
+  #stats {
+    margin-left: 0;
+    font-size: 12px;
+  }
+  #download {
+    margin: 0;
+  }
+  .cell span {
+    display: none;
+  }
+  .cell {
+    padding-bottom: 2px;
+  }
+  .controls {
+    gap: 6px;
+  }
+}
