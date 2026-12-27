@@ -4,19 +4,22 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { BufferGeometry, Material } from 'three'
-import type { RigidBody } from '@dimforge/rapier3d-compat'
+import type { GrabbableProp } from '../physics/playgroundPhysics.ts'
+import type { HandTarget } from '../interactions/PropTargeting.ts'
+import type { HandGrabState } from '../interactions/StickyHands.ts'
 import { FIXED_BOXES, FLOOR_SIZE, PROP_BOXES } from '../physics/playgroundPhysics.ts'
 
 class PropView {
-  readonly mesh: Mesh
+  readonly mesh: Mesh<BoxGeometry, MeshStandardMaterial>
   private readonly current = new Vector3()
   private readonly previous = new Vector3()
   private readonly rotation = new Quaternion()
   private readonly previousRotation = new Quaternion()
 
-  constructor(privateBody: RigidBody, box: (typeof PROP_BOXES)[number]) {
-    this.body = privateBody
+  constructor(prop: GrabbableProp, box: (typeof PROP_BOXES)[number]) {
+    this.prop = prop
     this.mesh = new Mesh(new BoxGeometry(...box.size), new MeshStandardMaterial({ color: box.color }))
+    this.mesh.name = prop.label
     this.mesh.castShadow = true
     this.mesh.receiveShadow = true
     this.capture()
@@ -24,13 +27,14 @@ class PropView {
     this.previousRotation.copy(this.rotation)
   }
 
-  private readonly body: RigidBody
+  readonly prop: GrabbableProp
 
   capture() {
+    if (!this.prop.body.isValid()) return
     this.previous.copy(this.current)
     this.previousRotation.copy(this.rotation)
-    const position = this.body.translation()
-    const rotation = this.body.rotation()
+    const position = this.prop.body.translation()
+    const rotation = this.prop.body.rotation()
     this.current.set(position.x, position.y, position.z)
     this.rotation.set(rotation.x, rotation.y, rotation.z, rotation.w)
   }
@@ -39,6 +43,11 @@ class PropView {
     this.mesh.position.lerpVectors(this.previous, this.current, alpha)
     this.mesh.quaternion.slerpQuaternions(this.previousRotation, this.rotation, alpha)
   }
+
+  highlight(available: boolean, attached: boolean) {
+    this.mesh.material.emissive.setHex(0x9ae5b8)
+    this.mesh.material.emissiveIntensity = attached ? 0.23 : available ? 0.12 : 0
+  }
 }
 
 export class PlaygroundView {
@@ -46,10 +55,11 @@ export class PlaygroundView {
   readonly camera = new PerspectiveCamera(68, 1, 0.04, 90)
   readonly renderer = new WebGLRenderer({ antialias: true })
   private readonly props: PropView[]
+  private readonly propViews = new Map<GrabbableProp, PropView>()
   private readonly sun = new DirectionalLight(0xffedcc, 2)
   private readonly resizeObserver: ResizeObserver
 
-  constructor(container: HTMLElement, bodies: RigidBody[]) {
+  constructor(container: HTMLElement, props: GrabbableProp[]) {
     const sky = new Color(0xa9c9d6)
     this.scene.background = sky
     this.scene.fog = new Fog(sky, 24, 62)
@@ -82,8 +92,11 @@ export class PlaygroundView {
       this.scene.add(mesh)
     }
 
-    this.props = bodies.map((body, index) => new PropView(body, PROP_BOXES[index]))
-    for (const prop of this.props) this.scene.add(prop.mesh)
+    this.props = props.map((prop, index) => new PropView(prop, PROP_BOXES[index]))
+    for (const prop of this.props) {
+      this.scene.add(prop.mesh)
+      this.propViews.set(prop.prop, prop)
+    }
 
     this.renderer.shadowMap.enabled = true
     this.renderer.domElement.setAttribute('aria-label', 'Pinoy Brawl 3D physics playground')
@@ -105,8 +118,28 @@ export class PlaygroundView {
     for (const prop of this.props) prop.capture()
   }
 
-  render(alpha: number) {
-    for (const prop of this.props) prop.interpolate(alpha)
+  prepareProps(alpha: number, left: HandGrabState, right: HandGrabState, carried: GrabbableProp | null) {
+    for (const prop of this.props) {
+      if (!prop.prop.body.isValid()) {
+        prop.mesh.visible = false
+        continue
+      }
+      prop.interpolate(alpha)
+      const leftMatch = left.target !== null && 'prop' in left.target && left.target.prop === prop.prop
+      const rightMatch = right.target !== null && 'prop' in right.target && right.target.prop === prop.prop
+      prop.highlight(leftMatch || rightMatch, prop.prop === carried
+        || (leftMatch && left.phase === 'attached') || (rightMatch && right.phase === 'attached'))
+    }
+  }
+
+  handPoint(target: HandTarget | null, point: Vector3) {
+    if (!target) return null
+    if ('surface' in target || !target.localPoint) return point.copy(target.point)
+    const prop = this.propViews.get(target.prop)
+    return prop ? prop.mesh.localToWorld(point.copy(target.localPoint)) : null
+  }
+
+  render() {
     this.renderer.render(this.scene, this.camera)
   }
 

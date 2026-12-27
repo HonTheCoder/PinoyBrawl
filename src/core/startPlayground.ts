@@ -1,9 +1,11 @@
 import RAPIER from '@dimforge/rapier3d-compat'
-import { MathUtils } from 'three'
+import { MathUtils, Vector3 } from 'three'
 import { PlaceholderRig } from '../animation/PlaceholderRig.ts'
 import { OrbitCamera } from '../camera/OrbitCamera.ts'
 import { PlayerController } from '../characters/PlayerController.ts'
 import { PlaygroundInput } from '../input/PlaygroundInput.ts'
+import { PropCarry } from '../interactions/PropCarry.ts'
+import { StickyHands } from '../interactions/StickyHands.ts'
 import { createPhysics, STEP_SECONDS } from '../physics/playgroundPhysics.ts'
 import { PlaygroundView } from '../rendering/PlaygroundView.ts'
 import { PlaygroundHud } from '../ui/PlaygroundHud.ts'
@@ -17,7 +19,7 @@ export async function startPlayground(container: HTMLElement, signal: AbortSigna
     await RAPIER.init()
     if (signal.aborted) return
 
-    const { world, props } = createPhysics()
+    const { world, props, surfaces } = createPhysics()
     const player = new PlayerController(world)
     world.step() // Populate Rapier's query structures before the first controller or camera query.
 
@@ -32,6 +34,16 @@ export async function startPlayground(container: HTMLElement, signal: AbortSigna
     const rig = new PlaceholderRig()
     view.scene.add(rig.root)
     const camera = new OrbitCamera()
+    const grabs = new StickyHands(world, props, surfaces)
+    const carry = new PropCarry(world, props)
+    const limitTravel = (movement: RAPIER.Vector) => {
+      grabs.limitTravel(movement)
+      carry.limitTravel(player.position, movement)
+    }
+    const aim = new Vector3()
+    const leftHandPoint = new Vector3()
+    const rightHandPoint = new Vector3()
+    const manualFacing = { active: false, pairedMass: 0, carrying: false }
     const input = new PlaygroundInput(view.renderer.domElement, hud.captureButton,
       (x, y) => camera.look(x, y), (active) => hud.setCaptured(active), () => hud.captureError())
     hud.ready()
@@ -39,13 +51,31 @@ export async function startPlayground(container: HTMLElement, signal: AbortSigna
     let animationFrame = 0
     let lastFrame: number | undefined
     let accumulator = 0
+    let carryHeading = 0
+    let carryPoseWeight = 0
 
     function frame(now: number) {
       const dt = Math.min((now - (lastFrame ?? now)) / 1000, STEP_SECONDS * MAX_STEPS_PER_FRAME)
       lastFrame = now
       accumulator += dt
       while (accumulator >= STEP_SECONDS) {
-        player.move(input.read(), camera.yaw)
+        const controls = input.read()
+        const grabInput = input.readGrabs(carry.reservedHands)
+        const carryInput = input.readCarry()
+        if (player.needsReset()) {
+          grabs.reset(grabInput.held)
+          carry.cancel('Player reset')
+          input.cancelCarryPress()
+          player.reset()
+        } else {
+          camera.aimDirection(aim)
+          carry.step(carryInput, grabInput.active, grabInput.held | grabs.occupiedHands, player, aim, grabInput.interruption)
+          const reaction = grabs.step(grabInput, player, aim, carry.reservedHands, carry.state.prop)
+          manualFacing.active = (grabInput.held & ~carry.reservedHands) !== 0
+          manualFacing.pairedMass = grabs.pairedLoadMass
+          manualFacing.carrying = Boolean(carry.reservedHands)
+          player.move(controls, camera.yaw, reaction, grabs.leftAnchor, grabs.rightAnchor, aim.y, limitTravel, manualFacing)
+        }
         world.step()
         player.capturePosition()
         view.captureProps()
@@ -57,11 +87,25 @@ export async function startPlayground(container: HTMLElement, signal: AbortSigna
       const current = player.position
       rig.root.position.set(MathUtils.lerp(previous.x, current.x, alpha),
         MathUtils.lerp(previous.y, current.y, alpha), MathUtils.lerp(previous.z, current.z, alpha))
-      rig.root.rotation.y = MathUtils.lerp(player.previousHeading, player.heading, alpha)
-      rig.animate(dt, player.speed, player.grounded, player.sprinting, player.accelerationX, player.accelerationZ)
+      const movementHeading = MathUtils.lerp(player.previousHeading, player.heading, alpha)
+      if (carry.reservedHands) carryHeading = carry.heading
+      carryPoseWeight = MathUtils.damp(carryPoseWeight, carry.reservedHands ? 1 : 0, 18, dt)
+      const carryAngle = carryHeading - movementHeading
+      rig.root.rotation.y = movementHeading + Math.atan2(Math.sin(carryAngle), Math.cos(carryAngle)) * carryPoseWeight
+      const loadMass = carry.state.prop?.body.isValid() ? carry.state.prop.body.mass() : grabs.pairedLoadMass
+      rig.animate(dt, player.speed, player.grounded, player.sprinting, player.accelerationX, player.accelerationZ,
+        player.support === 'Suspended' ? player.hang.velocity : null, loadMass, player.hang.pulling === 'Climbing')
+      view.prepareProps(alpha, grabs.left, grabs.right, carry.state.prop)
+      const left = view.handPoint(carry.leftTarget ?? (grabs.left.phase === 'ready' ? null : grabs.left.target), leftHandPoint)
+      const right = view.handPoint(carry.rightTarget ?? (grabs.right.phase === 'ready' ? null : grabs.right.target), rightHandPoint)
+      rig.poseHands(dt,
+        left ?? (grabs.left.reachPoint
+          ? leftHandPoint.copy(grabs.left.reachPoint).add(rig.root.position).sub(previous) : null),
+        right ?? (grabs.right.reachPoint
+          ? rightHandPoint.copy(grabs.right.reachPoint).add(rig.root.position).sub(previous) : null))
       camera.update(view.camera, world, rig.root.position, dt)
-      view.render(alpha)
-      hud.update(now, player)
+      view.render()
+      hud.update(now, player, grabs.left, grabs.right, carry.state, camera.aimDegrees, rig)
       animationFrame = requestAnimationFrame(frame)
     }
     animationFrame = requestAnimationFrame(frame)
@@ -69,6 +113,8 @@ export async function startPlayground(container: HTMLElement, signal: AbortSigna
     signal.addEventListener('abort', () => {
       cancelAnimationFrame(animationFrame)
       input.dispose()
+      grabs.reset()
+      carry.cancel()
       view.dispose()
       world.free()
       container.replaceChildren()
