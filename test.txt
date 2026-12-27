@@ -1,0 +1,23 @@
+#include<iostream>
+using namespace std;
+
+int main() {
+  double num1, num2;
+  char op;
+
+  cout << "NIGGA CALCULATOR" << endl;
+  cout << "Enter first number: " << endl;
+  cin >> num1;
+
+  cout << "Enter an operator (+, -, *, /): " << endl;
+  cin >> op;
+
+  cout << "Enter second number: " << endl;
+  cin >> num2;
+
+  switch (op){
+    case '+':
+    cout << "Result
+  }
+
+}

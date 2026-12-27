@@ -1,0 +1,32 @@
+# PINOY BRAWL 🇵🇭🥊
+**A Filipino-Inspired 3D Physics-Based Party Brawler**
+
+PINOY BRAWL is a chaotic and comedic multiplayer fighting game built using **Three.js, TypeScript, and Rapier Physics**, inspired by Filipino memes, street culture, and internet humor.
+
+Players choose funny, wobbly characters such as **Nani Pakyaw, Buni Fouler, and Nice Gondo**, each with unique appearances, outfits, accessories, and signature animations.
+
+### 🎮 Core Gameplay
+- **Last Tambay Standing:** Fight until only one player remains.
+- **Wobbly Ragdoll Physics:** Characters stumble, fall, and react hilariously to collisions.
+- **Sticky Hands:** Grab, drag, lift, and throw other players or environmental objects.
+- **Interactive Arenas:** Pick up chairs, tables, and other Filipino street objects. Some objects can break.
+- **Hybrid Elimination:** Eliminate opponents through combat knockouts or environmental hazards.
+- **Third-Person Camera:** Players control their characters from behind.
+
+### 🎬 Unique Filipino Cinematics
+Every map features its own funny, meme-inspired cutscene before the fight begins.
+
+**Example — Bulalo Breakdown:** A customer orders bulalo but receives noodles. An argument starts, furniture falls, and suddenly everyone begins fighting!
+
+### 🌐 Game Modes
+- **Online Multiplayer:** Private rooms with friends and public Quick Play.
+- **Offline Mode:** Fight AI-controlled opponents.
+- **Proximity Voice Chat:** Talk and joke with nearby players during combat.
+- **Cinematic Spectator:** Eliminated players can watch the remaining fighters.
+
+### 🎯 Our Goal
+Create a fun, unpredictable Filipino party game where every match produces hilarious moments through physics, player interactions, and environmental chaos.
+
+**Development Plan:** Start with a small physics playground to perfect movement, grabbing, throwing, and ragdoll mechanics before building full maps, cinematics, and online multiplayer.
+
+**Tagline: "Walang Personalan, Rambulan Lang!"** 🇵🇭🔥
