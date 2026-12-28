@@ -8,6 +8,14 @@ import { createIdle } from '../../assets-source/characters/base_humanoid/animati
 import { createWalk } from '../../assets-source/characters/base_humanoid/animations/walk.mjs'
 
 import { createRun } from '../../assets-source/characters/base_humanoid/animations/run.mjs'
+import { mount } from './replay.mjs'
+import { authorConnections } from './author-transitions.mjs'
+import { authorRoute } from './author-replay.mjs'
+import { readFile } from 'node:fs/promises'
+import { createActions } from '../../assets-source/characters/base_humanoid/animations/actions.mjs'
+const actionsOnly = process.argv.includes('--actions')
+const routesOnly = process.argv.includes('--studies')
+const connectionsOnly = process.argv.includes('--transitions')
 const runOnly = process.argv.includes('--run')
 const gloves = !process.argv.includes('--bare')
 const rig = createDraftHumanoid({ gloves })
@@ -117,17 +125,42 @@ function mirror() {
   }
   rig.root.updateMatrixWorld(true)
 }
-if (runOnly || process.argv.includes('--clips')) {
+if (actionsOnly || routesOnly || connectionsOnly || runOnly || process.argv.includes('--clips')) {
   const mixer = new AnimationMixer(rig.root)
-  for (const clip of runOnly ? [createRun(rig)] : [createIdle(rig), createWalk(rig)]) {
+  let clips
+  if (actionsOnly) {
+    clips = createActions(rig)
+    const selected = process.argv.find((arg) => arg.startsWith('--only='))
+    if (selected) clips = clips.filter((c) => selected.slice(7).split(',').includes(c.name))
+    assert(clips.length)
+  } else if (routesOnly) {
+    const { paths } = JSON.parse(await readFile(new URL('./integration.json', import.meta.url)))
+    clips = paths.map((path) => {
+      const m = createDraftHumanoid({ gloves })
+      return authorRoute(mount(m.root, [createIdle(m), createWalk(m), createRun(m)]), path)
+    })
+  } else if (connectionsOnly) {
+    const model = createDraftHumanoid({ gloves })
+    clips = authorConnections(mount(model.root, [createIdle(model), createWalk(model), createRun(model)]))
+  } else clips = runOnly ? [createRun(rig)] : [createIdle(rig), createWalk(rig)]
+  for (const clip of clips) {
     mixer.clipAction(clip).play()
-    const count = (clip.tracks[0].times.length - 1) * (runOnly ? 2 : 1)
-    for (let i = 0; i < count; i++) {
-      mixer.setTime((clip.duration * i) / count)
+    const count = actionsOnly
+      ? Math.ceil(clip.duration * 60)
+      : routesOnly
+        ? Math.round(clip.duration * 60)
+        : (clip.tracks[0].times.length - 1) * (runOnly ? 2 : 1)
+    for (let i = 0; i <= (actionsOnly ? count : count - 1); i++) {
+      mixer.setTime(Math.min(clip.duration - 1e-7, (clip.duration * i) / count))
       rig.root.updateMatrixWorld(true)
       inspect(clip.name + ' sample ' + i)
       for (const side of [-1, 1]) {
-        for (const neighbor of ['torso0', 'shorts' + side, 'leg' + side]) {
+        for (const neighbor of [
+          'torso0',
+          'shorts' + side,
+          'leg' + side,
+          ...(actionsOnly ? ['head0', 'hand' + -side] : []),
+        ]) {
           assert(
             !touches(parts.get('hand' + side), parts.get(neighbor)),
             clip.name + ' hand clipped ' + neighbor + ' on sample ' + i,
