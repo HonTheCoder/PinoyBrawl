@@ -5,6 +5,9 @@ import type { GrabbableProp } from '../physics/playgroundPhysics.ts'
 export const CARRY_TUNING = {
   hands: LEFT_GRAB | RIGHT_GRAB,
   reach: GRAB_REACH_METERS,
+  pickupFacingAlignment: 0.34,
+  pickupCameraAlignment: 0.78,
+  pickupDistancePenalty: 0.46,
   holdThreshold: 0.2,
   maxChargeTime: 1.5,
   forwardOffset: 1.16,
@@ -19,6 +22,8 @@ export const CARRY_TUNING = {
   turningGravitySupport: 0.10,
   turnTuck: 0.10,
   turnSag: 0.13,
+  maxBearingLead: 0.75,
+  facingRate: 3.4,
   swingLead: 0.30,
   maxForce: 1200,
   maxTorque: 55,

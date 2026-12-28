@@ -8,7 +8,7 @@ import type { GrabbableSurface } from '../physics/playgroundPhysics.ts'
 
 export const LEDGE_TUNING = {
   lipBand: 0.40,
-  maxRise: 1.62,
+  maxRise: 1.75,
   aimThreshold: -0.28,
   forwardThreshold: 0.45,
   deckInset: 0.54,
@@ -40,6 +40,7 @@ export class LedgeStep {
   private routeSpeed = 0
 
   get blocked() { return this.retryTime > 0 }
+  get standingDeck() { return this.phase === 'Standing' ? this.deck : null }
 
   move(input: PlayerInput, yaw: number, elevation: number, feet: Vector3Like,
     left: SurfaceTarget | null, right: SurfaceTarget | null, checkPath?: CheckLedgePath) {

@@ -9,7 +9,7 @@ function grabStatus(label: string, hand: HandGrabState, anchorTension: number) {
   const distance = hand.distance === null ? '—' : `${hand.distance.toFixed(2)} m`
   const tension = hand.phase === 'attached' && target && 'surface' in target && !hand.obstructed
     ? anchorTension : hand.tension
-  const reason = hand.reason ? `\n          Released: ${hand.reason}` : ''
+  const reason = hand.reason ? `\n          Released: ${hand.reason} [${hand.releaseSource}]` : ''
   const support = hand.obstructed ? ' / Blocked' : ''
   const mass = target && 'prop' in target && hand.phase === 'attached' && target.prop.body.isValid()
     ? ` / ${target.prop.body.mass().toFixed(1)} kg` : ''
@@ -29,7 +29,7 @@ export class PlaygroundHud {
   private intervalStart = 0
   private readonly handPosition = new Vector3()
 
-  constructor(privateContainer: HTMLElement) {
+  constructor(privateContainer: HTMLElement, hybrid = false) {
     privateContainer.innerHTML = `
       <header class="playground-heading">
         <p>Pinoy Brawl</p>
@@ -47,6 +47,7 @@ export class PlaygroundHud {
         <span><kbd>Hold LMB / RMB</kbd> Left / right grab</span>
         <span><kbd>F</kbd> Pick up / drop · hold to charge</span>
         <span><kbd>Esc</kbd> Release mouse</span>
+        ${hybrid ? '<span><kbd>K</kbd> Test knockdown</span>' : ''}
       </p>
       ${import.meta.env.DEV ? `
         <aside class="playground-stats" aria-label="Physics diagnostics">
@@ -91,8 +92,8 @@ export class PlaygroundHud {
       const percent = Math.floor(carry.charge * 100)
       const mass = carry.prop?.body.isValid() ? ` · ${carry.prop.body.mass().toFixed(1)} kg` : ''
       const detail = carry.prop
-        ? `Carrying ${carry.prop.label} · ${carry.weight}${mass}\n${percent}% · ${carry.ready ? 'Release to throw' : 'Hold F to charge'}${carry.obstructed ? ' · Blocked' : ''}`
-        : carry.releaseReason ? `Carry empty\nLast release: ${carry.releaseReason}` : 'Carry empty'
+        ? `Carrying ${carry.prop.label} · ${carry.weight}${mass}\n${percent}% · ${carry.capturePaused ? 'Aim paused' : carry.ready ? 'Release to throw' : 'Hold F to charge'}${carry.obstructed ? ' · Blocked' : ''}`
+        : carry.releaseReason ? `Carry empty\nLast release: ${carry.releaseReason} [${carry.releaseSource}]` : 'Carry empty'
       if (this.carryText.textContent !== detail) this.carryText.textContent = detail
       if (this.chargeBar.value !== carry.charge) this.chargeBar.value = carry.charge
     }
@@ -106,6 +107,7 @@ export class PlaygroundHud {
     const height = Math.abs(y) < 0.005 ? 0 : y
     const fps = Math.round(this.frames * 1000 / elapsed)
     const { hang } = player
+    const physical = player.hybrid?.mode ? player.hybrid : null
     const anchorTension = hang.count ? hang.tension / hang.count : 0
     this.stats.textContent = [
       `FPS       ${fps}`,
@@ -113,10 +115,14 @@ export class PlaygroundHud {
       `Speed     ${player.speed.toFixed(2)} m/s`,
       `Grounded  ${player.grounded ? 'Yes' : 'No'}`,
       `Physics   Rapier / ${Math.round(1 / STEP_SECONDS)} Hz`,
-      grabStatus('Left      ', leftHand, anchorTension),
-      grabStatus('Right     ', rightHand, anchorTension),
+      grabStatus('Left      ', leftHand, physical?.wristLoad(1) ?? anchorTension),
+      grabStatus('Right     ', rightHand, physical?.wristLoad(-1) ?? anchorTension),
       `Hanging   ${hang.count ? `${hang.count} hand(s) / ${hang.pulling}` : 'No'}`,
       `Support   ${player.support}`,
+      `Body      ${player.hybrid?.mode ? 'Jointed ' + player.hybrid.mode.toLowerCase()
+        : player.isPhysicalHanging ? 'Dynamic hang' : 'Kinematic controller'}`,
+      ...(player.hybrid ? [`Hybrid    ${player.hybrid.gripCount} physical wrist(s) / joint error ${player.hybrid.mode
+        ? player.hybrid.articulationError().toFixed(3) : '—'} m`] : []),
       `Swing     ${hang.velocity.length().toFixed(2)} m/s`,
       `Pull aid  ${Math.round(hang.pullAssistance)} N`,
       `Aim pitch ${pitch.toFixed(0)}°`,
@@ -125,11 +131,14 @@ export class PlaygroundHud {
       `Vertical  ${player.bodyVerticalVelocity.toFixed(2)} m/s`,
       `Movement  ${player.collisionBlocked ? 'Collision limited' : 'Clear'}`,
       ...(carry.prop ? [
-        `Carry     ${carry.obstructed ? 'Obstructed' : 'Weighted'} / error ${carry.targetError.toFixed(2)} m`,
+        `Carry #${carry.attachmentId}  ${carry.obstructed ? 'Obstructed' : 'Weighted'} / error ${carry.targetError.toFixed(2)} m`,
+        `Hand fit  ${carry.handStatus & 1 ? 'L' : '—'} / ${carry.handStatus & 2 ? 'R' : '—'}`,
         `Drive     ${Math.round(carry.appliedForce)} N / spin ${carry.angularSpeed.toFixed(2)} rad/s`,
       ] : []),
-      `L arm     ${rig.leftArmLimited ? 'At limit' : 'Free'} / ${this.coords(rig.leftHand.getWorldPosition(this.handPosition))}`,
-      `R arm     ${rig.rightArmLimited ? 'At limit' : 'Free'} / ${this.coords(rig.rightHand.getWorldPosition(this.handPosition))}`,
+      physical ? `L wrist   ${this.coords(physical.wrist(1, this.handPosition))}`
+        : `L arm     ${rig.leftArmLimited ? 'At limit' : 'Free'} / ${this.coords(rig.leftHand.getWorldPosition(this.handPosition))}`,
+      physical ? `R wrist   ${this.coords(physical.wrist(-1, this.handPosition))}`
+        : `R arm     ${rig.rightArmLimited ? 'At limit' : 'Free'} / ${this.coords(rig.rightHand.getWorldPosition(this.handPosition))}`,
     ].join('\n')
     this.intervalStart = now
     this.frames = 0

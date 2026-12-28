@@ -14,8 +14,11 @@ export { GRAB_REACH_METERS } from './PropTargeting.ts'
 export type { GrabTarget } from './PropTargeting.ts'
 
 const UP = new Vector3(0, 1, 0)
+const CLIMB_REACH = { minimumAimY: 0.24, minimumRise: 0.16, lipClearance: 0.025, steps: [0.54, 0.36, 0.20] } as const
+const JOINTED_CLIMB_STEPS = [0.54, 0.36, 0.20, 0.10] as const
 
 type HandPhase = 'free' | 'ready' | 'reaching' | 'attached' | 'released'
+type ReleaseSource = 'Input' | 'Capture' | 'Player' | 'Physics' | 'Ownership' | 'Session'
 
 export type HandGrabState = {
   phase: HandPhase
@@ -28,12 +31,13 @@ export type HandGrabState = {
   torqueLimited: boolean
   liftingHands: number
   reason: string | null
+  releaseSource: ReleaseSource | null
 }
 
 class Grip {
   readonly state: HandGrabState = {
     phase: 'free', target: null, distance: null, reachPoint: null, tension: 0, obstructed: false,
-    forceLimited: false, torqueLimited: false, liftingHands: 0, reason: null,
+    forceLimited: false, torqueLimited: false, liftingHands: 0, reason: null, releaseSource: null,
   }
   readonly force = new Vector3()
   readonly origin = new Vector3()
@@ -55,7 +59,11 @@ class Grip {
   cooldown = 0
   requiresRelease = false
 
-  clear() {
+  clear(reason: string, source: ReleaseSource) {
+    if (this.body || this.surface) {
+      this.state.reason = reason
+      this.state.releaseSource = source
+    }
     this.body = null
     this.surface = null
     this.aimedTarget = null
@@ -73,12 +81,11 @@ class Grip {
     this.torque = 0
   }
 
-  break(reason: string) {
-    this.clear()
+  break(reason: string, source: ReleaseSource = 'Physics') {
+    this.clear(reason, source)
     this.cooldown = tuning.regrabSeconds
     this.requiresRelease = true
     this.state.phase = 'released'
-    this.state.reason = reason
   }
 }
 
@@ -124,17 +131,20 @@ export class StickyHands {
     return this.rightGrip.state.obstructed ? null : this.rightGrip.surface
   }
 
+  reachingPoint(button: number) {
+    const hand = button === LEFT_GRAB ? this.left : this.right
+    return hand.phase === 'reaching' ? hand.target?.point ?? hand.reachPoint : hand.reachPoint
+  }
+
   get pairedLoadMass() {
     const body = this.leftGrip.body
     return body && body === this.rightGrip.body && body.body.isValid()
       && !this.leftGrip.state.obstructed && !this.rightGrip.state.obstructed ? body.body.mass() : 0
   }
 
-  reset(held = 0, reason = 'Player reset') {
-    if (this.leftGrip.body || this.leftGrip.surface) this.leftGrip.state.reason = reason
-    if (this.rightGrip.body || this.rightGrip.surface) this.rightGrip.state.reason = reason
-    this.leftGrip.clear()
-    this.rightGrip.clear()
+  reset(held = 0, reason = 'Player reset', source: ReleaseSource = 'Player') {
+    this.leftGrip.clear(reason, source)
+    this.rightGrip.clear(reason, source)
     this.leftGrip.cooldown = 0
     this.rightGrip.cooldown = 0
     this.leftGrip.requiresRelease = Boolean(held & LEFT_GRAB)
@@ -142,23 +152,35 @@ export class StickyHands {
     this.reaction.set(0, 0, 0)
   }
 
+  rejectSurfaceGrips(hands: number) {
+    if ((hands & LEFT_GRAB) && this.leftGrip.surface) this.leftGrip.break('Physical wrist could not reach anchor')
+    if ((hands & RIGHT_GRAB) && this.rightGrip.surface) this.rightGrip.break('Physical wrist could not reach anchor')
+  }
+
   step(input: GrabInput, player: InteractionPose, aim: Vector3Like, reservedHands = 0,
     carriedProp: GrabbableProp | null = null): Vector3Like {
     if (!input.active || input.interruption) {
-      this.reset(input.held, input.interruption ?? 'Pointer lock lost')
+      this.reset(input.held, input.interruption ?? 'Pointer lock lost', 'Capture')
       return this.reaction
     }
 
     const { position, heading } = player
-    this.eye.set(position.x, position.y + EYE_HEIGHT, position.z)
-    shoulderOrigin(this.leftGrip.origin, position, heading, 1)
-    shoulderOrigin(this.rightGrip.origin, position, heading, -1)
+    const physicalPose = player.gripPose
+    if (physicalPose) {
+      this.eye.copy(physicalPose.eye)
+      this.leftGrip.origin.copy(physicalPose.left)
+      this.rightGrip.origin.copy(physicalPose.right)
+    } else {
+      this.eye.set(position.x, position.y + EYE_HEIGHT, position.z)
+      shoulderOrigin(this.leftGrip.origin, position, heading, 1)
+      shoulderOrigin(this.rightGrip.origin, position, heading, -1)
+    }
     const left = this.leftGrip
     const right = this.rightGrip
-    if (reservedHands & LEFT_GRAB) left.clear()
-    else this.updateHand(left, right, LEFT_GRAB, input, player, aim, carriedProp)
-    if (reservedHands & RIGHT_GRAB) right.clear()
-    else this.updateHand(right, left, RIGHT_GRAB, input, player, aim, carriedProp)
+    if (reservedHands & LEFT_GRAB) left.clear('Hand reserved by carry', 'Ownership')
+    else this.updateHand(left, right, LEFT_GRAB, input, player, aim, carriedProp, physicalPose?.reach)
+    if (reservedHands & RIGHT_GRAB) right.clear('Hand reserved by carry', 'Ownership')
+    else this.updateHand(right, left, RIGHT_GRAB, input, player, aim, carriedProp, physicalPose?.reach)
 
     const lift = MathUtils.smoothstep(aim.y, tuning.liftStart, tuning.liftFull)
     const paired = this.pairedLoadMass > 0
@@ -220,11 +242,11 @@ export class StickyHands {
   }
 
   private updateHand(grip: Grip, partner: Grip, button: number, input: GrabInput, player: InteractionPose, aim: Vector3Like,
-    carriedProp: GrabbableProp | null) {
+    carriedProp: GrabbableProp | null, jointedReach?: number) {
     const held = Boolean(input.held & button)
     grip.cooldown = Math.max(0, grip.cooldown - STEP_SECONDS)
     if (!held || (input.released & button)) {
-      grip.clear()
+      grip.clear('Mouse button released', 'Input')
       grip.requiresRelease = false
     }
     if (held && (grip.requiresRelease || grip.cooldown > 0)) {
@@ -232,7 +254,7 @@ export class StickyHands {
       return
     }
     if (grip.body) {
-      if (grip.body === carriedProp) grip.break('Prop ownership changed')
+      if (grip.body === carriedProp) grip.break('Prop ownership changed', 'Ownership')
       else this.updateAttachment(grip, grip.body)
       return
     }
@@ -242,11 +264,11 @@ export class StickyHands {
     }
 
     const prop = this.findTarget(grip, aim, carriedProp)
-    const surface = this.surfaces.size ? this.targeting.surfaceAlong(grip.origin, this.eye, aim, this.surfaces) : null
+    const surface = this.surfaces.size ? this.targeting.surfaceAlong(grip.origin, this.eye, aim, this.surfaces, jointedReach) : null
     const direct = surface && (!prop || grip.origin.distanceTo(surface.point) < grip.origin.distanceTo(prop.point))
       ? surface : prop
-    const candidate = direct ?? (held && partner.surface && !partner.state.obstructed
-      ? this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, partner.surface) : null)
+    const support = held && !partner.state.obstructed ? partner.surface : null
+    const candidate = this.reachCandidate(grip, partner, aim, support, direct, jointedReach)
     grip.state.target = candidate
     grip.state.distance = candidate ? grip.origin.distanceTo(candidate.point) : null
     grip.state.phase = held ? 'reaching' : candidate ? 'ready' : 'free'
@@ -264,6 +286,7 @@ export class StickyHands {
     grip.elapsed += STEP_SECONDS
     if (grip.elapsed + Number.EPSILON < tuning.acquireSeconds) return
     grip.state.reason = null
+    grip.state.releaseSource = null
     if ('surface' in candidate) {
       grip.surface = candidate
       this.updateSurface(grip, candidate, player.position.y)
@@ -282,6 +305,39 @@ export class StickyHands {
     grip.initialElevation = aim.y
     grip.body = candidate.prop
     this.updateAttachment(grip, candidate.prop)
+  }
+
+  private reachCandidate(grip: Grip, partner: Grip, aim: Vector3Like, support: SurfaceTarget | null,
+    direct: HandTarget | null, jointedReach?: number) {
+    if (!support) return direct
+    if (this.aimingUpWall(support, aim)) {
+      const higher = this.higherSurface(grip, partner, aim, support, direct, jointedReach)
+      if (higher) return higher
+      if (jointedReach && (!direct || 'surface' in direct && direct.surface === support.surface
+        && direct.point.y < support.point.y + CLIMB_REACH.minimumRise)) return null
+    }
+    return direct ?? this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, support, undefined, jointedReach)
+  }
+
+  private higherSurface(grip: Grip, partner: Grip, aim: Vector3Like, support: SurfaceTarget,
+    direct: HandTarget | null, jointedReach?: number) {
+    if (direct && (!('surface' in direct) || direct.surface !== support.surface
+      || direct.point.y >= support.point.y + CLIMB_REACH.minimumRise)) return null
+    for (const rise of jointedReach ? JOINTED_CLIMB_STEPS : CLIMB_REACH.steps) {
+      const target = this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, support, rise, jointedReach)
+      if (target) return target
+    }
+    const top = support.surface.standTop
+    if (top !== undefined && top - support.point.y <= CLIMB_REACH.steps[2]) {
+      const rise = Math.max(0, top - CLIMB_REACH.lipClearance - support.point.y)
+      return this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, support, rise, jointedReach)
+    }
+    return null
+  }
+
+  private aimingUpWall(support: SurfaceTarget, aim: Vector3Like) {
+    return support.surface.climbable && aim.y >= CLIMB_REACH.minimumAimY && Math.abs(support.normal.y) <= 0.25
+      && support.normal.dot(aim) <= -0.25 * Math.hypot(aim.x, aim.z)
   }
 
   private findTarget(grip: Grip, aim: Vector3Like, carriedProp: GrabbableProp | null): GrabTarget | null {

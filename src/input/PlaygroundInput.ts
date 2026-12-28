@@ -44,6 +44,7 @@ export class PlaygroundInput {
     onLook: (x: number, y: number) => void,
     onCapture: (active: boolean) => void,
     onCaptureError: () => void,
+    onTestKnockdown?: () => void,
   ) {
     const options = { signal: this.listeners.signal }
     const reset = (reason: string) => {
@@ -100,6 +101,10 @@ export class PlaygroundInput {
     }, options)
     window.addEventListener('keydown', (event) => {
       if (document.pointerLockElement !== canvas) return
+      if (event.code === 'KeyK' && onTestKnockdown) {
+        if (!event.repeat) onTestKnockdown()
+        return
+      }
       if (event.code === 'KeyF') {
         event.preventDefault()
         if (!event.repeat && this.carryPressedAt === null) this.carryPressedAt = performance.now()

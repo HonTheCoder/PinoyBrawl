@@ -71,6 +71,7 @@ export class PlaceholderRig {
   private legSway = 0
   private legSwayVelocity = 0
   private hipLag = 0
+  private gripLean = 0
 
   get leftArmLimited() { return this.leftReach.limited }
   get rightArmLimited() { return this.rightReach.limited }
@@ -116,7 +117,7 @@ export class PlaceholderRig {
 
   animate(dt: number, speed: number, grounded: boolean, sprinting: boolean,
     accelerationX: number, accelerationZ: number, hangVelocity: Vector3Like | null = null,
-    heldMass = 0, climbing = false) {
+    heldMass = 0, climbing = false, suspendedAcceleration: Vector3Like | null = null, gripLoadBias = 0) {
     const follow = 1 - Math.exp(-10 * dt)
     this.gait += ((grounded ? Math.min(1, speed / WALK_SPEED) : 0) - this.gait) * follow
     this.sprintBlend += ((grounded && sprinting ? Math.min(1, speed / SPRINT_SPEED) : 0)
@@ -138,32 +139,40 @@ export class PlaceholderRig {
     const sideAcceleration = accelerationX * cos - accelerationZ * sin
     const hangForward = hangVelocity ? hangVelocity.x * sin + hangVelocity.z * cos : 0
     const hangSide = hangVelocity ? hangVelocity.x * cos - hangVelocity.z * sin : 0
+    const hangAccelForward = suspendedAcceleration ? suspendedAcceleration.x * sin + suspendedAcceleration.z * cos : 0
+    const hangAccelSide = suspendedAcceleration ? suspendedAcceleration.x * cos - suspendedAcceleration.z * sin : 0
+    const hangAccelY = suspendedAcceleration?.y ?? 0
     const swingPitch = MathUtils.clamp(hangForward * 0.08, -0.18, 0.18)
     const swingRoll = MathUtils.clamp(-hangSide * 0.11, -0.22, 0.22)
     this.suspendedBlend = MathUtils.damp(this.suspendedBlend, hangVelocity ? 1 : 0, 9, dt)
     this.hipLag = MathUtils.damp(this.hipLag, MathUtils.clamp(hangSide * -0.035, -0.085, 0.085), 4.5, dt)
+    this.gripLean = MathUtils.damp(this.gripLean, gripLoadBias, 5, dt)
     // Visual pendulums only. Collision-resolved movement excites them and damping settles them
     // under the pelvis when the suspended player stops moving.
     const pendulumDecay = Math.exp(-4.6 * dt)
     this.legSwingVelocity = (this.legSwingVelocity
-      + (MathUtils.clamp(hangForward * -0.19, -0.44, 0.44) - this.legSwing) * 36 * dt) * pendulumDecay
+      + (MathUtils.clamp(-hangForward * 0.19 - hangAccelForward * 0.014, -0.44, 0.44) - this.legSwing) * 36 * dt)
+      * pendulumDecay
     this.legSwayVelocity = (this.legSwayVelocity
-      + (MathUtils.clamp(hangSide * 0.17, -0.38, 0.38) - this.legSway) * 36 * dt) * pendulumDecay
+      + (MathUtils.clamp(hangSide * 0.17 + hangAccelSide * 0.012, -0.38, 0.38) - this.legSway) * 36 * dt)
+      * pendulumDecay
     this.legSwing = MathUtils.clamp(this.legSwing + this.legSwingVelocity * dt, -0.56, 0.56)
     this.legSway = MathUtils.clamp(this.legSway + this.legSwayVelocity * dt, -0.49, 0.49)
 
     this.hips.position.y = MathUtils.damp(this.hips.position.y, 0.78 + Math.abs(stride) * swing * 0.055
       - this.load * 0.045 - (climbing ? 0.05 : 0), 9, dt)
     this.hips.position.x = MathUtils.damp(this.hips.position.x,
-      sway * 0.29 - sideAcceleration * 0.0018 + this.hipLag, 7, dt)
+      sway * 0.29 - sideAcceleration * 0.0018 + this.hipLag + this.gripLean * 0.036, 7, dt)
     this.hips.rotation.z = MathUtils.damp(this.hips.rotation.z, -this.legSway * 0.29, 5, dt)
     this.hips.rotation.y = MathUtils.damp(this.hips.rotation.y, sway * 0.8 - this.turnLag * 0.45, 7, dt)
     this.torso.rotation.x += (Math.max(-0.20, Math.min(0.20, forwardAcceleration * 0.008))
       + this.sprintBlend * 0.09 + swingPitch + this.load * 0.10 + (climbing ? 0.10 : 0) - this.torso.rotation.x) * follow
-    this.torso.rotation.z += (sway - sideAcceleration * 0.005 + swingRoll - this.torso.rotation.z) * follow
+    this.torso.rotation.z += (sway - sideAcceleration * 0.005 + swingRoll - this.gripLean * 0.09 - this.torso.rotation.z) * follow
     this.head.rotation.x = MathUtils.damp(this.head.rotation.x,
-      Math.cos(this.phase - 0.35) * swing * 0.09 - this.torso.rotation.x * 0.45, 8, dt)
-    this.head.rotation.z = MathUtils.damp(this.head.rotation.z, -sway * 0.58 - swingRoll * 0.30, 8, dt)
+      Math.cos(this.phase - 0.35) * swing * 0.09 - this.torso.rotation.x * 0.45
+      + MathUtils.clamp(hangAccelY * 0.006 - hangAccelForward * 0.006, -0.12, 0.12), 8, dt)
+    this.head.rotation.z = MathUtils.damp(this.head.rotation.z, -sway * 0.58 - swingRoll * 0.30
+      + MathUtils.clamp(hangAccelSide * 0.007, -0.10, 0.10), 8, dt)
     this.head.rotation.y = MathUtils.damp(this.head.rotation.y, -this.turnLag * 0.55, 8, dt)
     const leftStride = stride * swing - (climbing ? 0.42 : grounded ? 0 : 0.22)
     const rightStride = -stride * swing + (climbing ? 0.12 : grounded ? 0 : 0.29)
