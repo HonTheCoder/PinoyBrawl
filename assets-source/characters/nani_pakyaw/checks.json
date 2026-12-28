@@ -1,0 +1,206 @@
+{
+  "hashes": {
+    "base-humanoid.glb": "57c118eaf1d3010c265d0e30259d1110ccdf99a5c556e1fd7959700a9b086d13",
+    "nani-pakyaw.glb": "7361b4a133cce5b0ca4ceec8069eb141452f605fa67d611946203c9423278a00",
+    "nani-options.glb": "4bee6cbe0c3861d38975274576c484f929ef9090e2e247d2e2d466b32bb72b07",
+    "base-actions.glb": "c6d6f4426624135e2451635b9f116b84597ec1f27b3fdd4359476f5e2d18e130",
+    "transitions.glb": "fdb9b449289b060719c40a23badd3f0b573bf8a2b442cd86e27869f3ed749aa8"
+  },
+  "defaultTriangles": 33632,
+  "maximumTriangles": 35452,
+  "geometrySets": 128,
+  "colorways": [
+    "Manila",
+    "Pacific",
+    "Ube",
+    "Jade"
+  ],
+  "samples": [
+    {
+      "name": "Idle",
+      "samples": 194,
+      "minMm": -0.00354
+    },
+    {
+      "name": "Walk",
+      "samples": 59,
+      "minMm": -0.04338
+    },
+    {
+      "name": "Run",
+      "samples": 31,
+      "minMm": -0.06308
+    },
+    {
+      "name": "NaniBounce",
+      "samples": 81,
+      "minMm": -0.00494,
+      "plantMm": 0.00523
+    },
+    {
+      "name": "NaniShadowbox",
+      "samples": 120,
+      "minMm": -0.01951,
+      "plantMm": 0.02031
+    },
+    {
+      "name": "NaniSalute",
+      "samples": 124,
+      "minMm": -0.01667,
+      "plantMm": 0.01668
+    },
+    {
+      "name": "NaniCloseCall",
+      "samples": 150,
+      "minMm": -0.02013,
+      "plantMm": 0.02192
+    },
+    {
+      "name": "Sprint",
+      "samples": 26,
+      "minMm": -0.20227
+    },
+    {
+      "name": "Jump",
+      "samples": 29,
+      "minMm": -0.00002
+    },
+    {
+      "name": "AirborneFall",
+      "samples": 40,
+      "minMm": 5.87387
+    },
+    {
+      "name": "Landing",
+      "samples": 27,
+      "minMm": -0.03433
+    },
+    {
+      "name": "PunchLeft",
+      "samples": 28,
+      "minMm": -0.01296
+    },
+    {
+      "name": "GrabLeft",
+      "samples": 27,
+      "minMm": -0.00201
+    },
+    {
+      "name": "PunchRight",
+      "samples": 28,
+      "minMm": -0.01329
+    },
+    {
+      "name": "GrabRight",
+      "samples": 27,
+      "minMm": -0.00196
+    },
+    {
+      "name": "GrabTwo",
+      "samples": 30,
+      "minMm": -0.00813
+    },
+    {
+      "name": "Carry",
+      "samples": 88,
+      "minMm": -0.00045
+    },
+    {
+      "name": "ThrowCharge",
+      "samples": 91,
+      "minMm": -0.00041
+    },
+    {
+      "name": "ThrowRelease",
+      "samples": 35,
+      "minMm": -0.01509
+    },
+    {
+      "name": "Stumble",
+      "samples": 46,
+      "minMm": -0.03054
+    },
+    {
+      "name": "LedgeHang",
+      "samples": 81,
+      "minMm": 3.41788
+    },
+    {
+      "name": "Victory",
+      "samples": 134,
+      "minMm": -0.01681
+    },
+    {
+      "name": "GetUpFaceUp",
+      "samples": 961,
+      "minMm": -0.01509,
+      "gapMm": 0.04145
+    },
+    {
+      "name": "GetUpFaceDown",
+      "samples": 961,
+      "minMm": -0.11028,
+      "gapMm": 0.21666
+    },
+    {
+      "name": "IdleToWalk_L",
+      "samples": 21,
+      "minMm": -0.00142
+    },
+    {
+      "name": "IdleToWalk_R",
+      "samples": 21,
+      "minMm": -0.00141
+    },
+    {
+      "name": "WalkToIdle_L",
+      "samples": 21,
+      "minMm": -0.00158
+    },
+    {
+      "name": "WalkToIdle_R",
+      "samples": 21,
+      "minMm": -0.00169
+    },
+    {
+      "name": "IdleToRun_L",
+      "samples": 11,
+      "minMm": -0.03263
+    },
+    {
+      "name": "IdleToRun_R",
+      "samples": 11,
+      "minMm": -0.03266
+    },
+    {
+      "name": "RunToIdle_L",
+      "samples": 11,
+      "minMm": -0.02794
+    },
+    {
+      "name": "RunToIdle_R",
+      "samples": 11,
+      "minMm": -0.02771
+    },
+    {
+      "name": "WalkToRun_L",
+      "samples": 10,
+      "minMm": -0.01508
+    },
+    {
+      "name": "WalkToRun_R",
+      "samples": 10,
+      "minMm": -0.01508
+    },
+    {
+      "name": "RunToWalk_L",
+      "samples": 10,
+      "minMm": -0.01699
+    },
+    {
+      "name": "RunToWalk_R",
+      "samples": 10,
+      "minMm": -0.017
+    }
+  ]
+}

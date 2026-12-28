@@ -1,0 +1,226 @@
+{
+  "hashes": {
+    "base-humanoid.glb": "57c118eaf1d3010c265d0e30259d1110ccdf99a5c556e1fd7959700a9b086d13",
+    "buni-fouler.glb": "b677652b2304e3623107660d78f02b186ac0851b6352a351f16082c51b133bc5",
+    "buni-options.glb": "2642b72404bda46b2a33aedbc4377cc8e58aacea23ce8f10ee1440f4b2d3288e",
+    "base-actions.glb": "c6d6f4426624135e2451635b9f116b84597ec1f27b3fdd4359476f5e2d18e130",
+    "transitions.glb": "fdb9b449289b060719c40a23badd3f0b573bf8a2b442cd86e27869f3ed749aa8"
+  },
+  "sideStep": {
+    "duration": 0.8,
+    "distance": 0.208
+  },
+  "defaultTriangles": 33712,
+  "maximumTriangles": 38124,
+  "geometrySets": 128,
+  "colorways": [
+    "Mango",
+    "Guava",
+    "Ube",
+    "Calamansi"
+  ],
+  "samples": [
+    {
+      "name": "Idle",
+      "samples": 386,
+      "minMm": -0.00359
+    },
+    {
+      "name": "Walk",
+      "samples": 117,
+      "minMm": -0.04461
+    },
+    {
+      "name": "Run",
+      "samples": 61,
+      "minMm": -0.08107
+    },
+    {
+      "name": "BuniSway",
+      "samples": 290,
+      "minMm": -0.0042,
+      "plantMm": 0.00616
+    },
+    {
+      "name": "BuniSideLeft",
+      "samples": 577,
+      "minMm": -0.00502,
+      "plantMm": 0.00519
+    },
+    {
+      "name": "BuniSideRight",
+      "samples": 577,
+      "minMm": -0.0048,
+      "plantMm": 0.00502
+    },
+    {
+      "name": "BuniHipDance",
+      "samples": 337,
+      "minMm": -0.02289,
+      "plantMm": 0.03743
+    },
+    {
+      "name": "BuniStagger",
+      "samples": 198,
+      "minMm": -0.02883,
+      "plantMm": 0.04597
+    },
+    {
+      "name": "BuniWalk",
+      "samples": 117,
+      "minMm": -0.04461
+    },
+    {
+      "name": "BuniRun",
+      "samples": 61,
+      "minMm": -0.08107
+    },
+    {
+      "name": "Sprint",
+      "samples": 50,
+      "minMm": -0.1876
+    },
+    {
+      "name": "Jump",
+      "samples": 57,
+      "minMm": -0.00002
+    },
+    {
+      "name": "AirborneFall",
+      "samples": 79,
+      "minMm": 5.87387
+    },
+    {
+      "name": "Landing",
+      "samples": 52,
+      "minMm": -0.03169
+    },
+    {
+      "name": "PunchLeft",
+      "samples": 54,
+      "minMm": -0.01511
+    },
+    {
+      "name": "GrabLeft",
+      "samples": 52,
+      "minMm": -0.00193
+    },
+    {
+      "name": "PunchRight",
+      "samples": 54,
+      "minMm": -0.01543
+    },
+    {
+      "name": "GrabRight",
+      "samples": 52,
+      "minMm": -0.00187
+    },
+    {
+      "name": "GrabTwo",
+      "samples": 59,
+      "minMm": -0.00813
+    },
+    {
+      "name": "Carry",
+      "samples": 174,
+      "minMm": -0.00045
+    },
+    {
+      "name": "ThrowCharge",
+      "samples": 181,
+      "minMm": -0.00042
+    },
+    {
+      "name": "ThrowRelease",
+      "samples": 69,
+      "minMm": -0.02024
+    },
+    {
+      "name": "Stumble",
+      "samples": 90,
+      "minMm": -0.03478
+    },
+    {
+      "name": "LedgeHang",
+      "samples": 160,
+      "minMm": 3.42535
+    },
+    {
+      "name": "Victory",
+      "samples": 266,
+      "minMm": -0.01759
+    },
+    {
+      "name": "GetUpFaceUp",
+      "samples": 961,
+      "minMm": -0.01509,
+      "gapMm": 0.04145
+    },
+    {
+      "name": "GetUpFaceDown",
+      "samples": 961,
+      "minMm": -0.11028,
+      "gapMm": 0.21666
+    },
+    {
+      "name": "IdleToWalk_L",
+      "samples": 40,
+      "minMm": -0.00184
+    },
+    {
+      "name": "IdleToWalk_R",
+      "samples": 40,
+      "minMm": -0.00183
+    },
+    {
+      "name": "WalkToIdle_L",
+      "samples": 40,
+      "minMm": -0.00174
+    },
+    {
+      "name": "WalkToIdle_R",
+      "samples": 40,
+      "minMm": -0.00179
+    },
+    {
+      "name": "IdleToRun_L",
+      "samples": 20,
+      "minMm": -0.07357
+    },
+    {
+      "name": "IdleToRun_R",
+      "samples": 20,
+      "minMm": -0.07359
+    },
+    {
+      "name": "RunToIdle_L",
+      "samples": 20,
+      "minMm": -0.06126
+    },
+    {
+      "name": "RunToIdle_R",
+      "samples": 20,
+      "minMm": -0.06117
+    },
+    {
+      "name": "WalkToRun_L",
+      "samples": 18,
+      "minMm": -0.07539
+    },
+    {
+      "name": "WalkToRun_R",
+      "samples": 18,
+      "minMm": -0.07539
+    },
+    {
+      "name": "RunToWalk_L",
+      "samples": 18,
+      "minMm": -0.06293
+    },
+    {
+      "name": "RunToWalk_R",
+      "samples": 18,
+      "minMm": -0.06293
+    }
+  ]
+}

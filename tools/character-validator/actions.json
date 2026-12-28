@@ -1,0 +1,295 @@
+{
+  "base": "57c118eaf1d3010c265d0e30259d1110ccdf99a5c556e1fd7959700a9b086d13",
+  "sha256": "c6d6f4426624135e2451635b9f116b84597ec1f27b3fdd4359476f5e2d18e130",
+  "bytes": 975660,
+  "groups": {
+    "Movement": [
+      "Sprint",
+      "Jump",
+      "AirborneFall",
+      "Landing"
+    ],
+    "Combat": [
+      "PunchLeft",
+      "PunchRight",
+      "GrabLeft",
+      "GrabRight",
+      "GrabTwo",
+      "Carry",
+      "ThrowCharge",
+      "ThrowRelease"
+    ],
+    "Recovery": [
+      "Stumble",
+      "GetUpFaceUp",
+      "GetUpFaceDown",
+      "LedgeHang"
+    ],
+    "Celebration": [
+      "Victory"
+    ]
+  },
+  "loops": [
+    "Sprint",
+    "AirborneFall",
+    "Carry",
+    "LedgeHang"
+  ],
+  "checks": [
+    {
+      "name": "Idle",
+      "seconds": 3.2,
+      "samples": 193,
+      "minMm": -0.00361,
+      "maxFloorMm": 0.00003,
+      "maxSpacingMm": 752.08919,
+      "plantErrorMm": 0.00442
+    },
+    {
+      "name": "Walk",
+      "seconds": 0.96,
+      "samples": 193,
+      "minMm": -0.06817,
+      "maxFloorMm": 0.00003,
+      "maxSpacingMm": 1101.44024
+    },
+    {
+      "name": "Run",
+      "seconds": 0.5,
+      "samples": 321,
+      "minMm": -0.1212,
+      "maxFloorMm": 51.92971,
+      "maxSpacingMm": 1167.49411
+    },
+    {
+      "name": "Sprint",
+      "seconds": 0.4,
+      "samples": 385,
+      "minMm": -0.21934,
+      "maxFloorMm": 52.0554,
+      "maxSpacingMm": 1166.64553,
+      "plantErrorMm": 0.22368
+    },
+    {
+      "name": "Jump",
+      "seconds": 0.46,
+      "samples": 141,
+      "minMm": -0.00002,
+      "maxFloorMm": 23.84393,
+      "maxSpacingMm": 1382.13475
+    },
+    {
+      "name": "AirborneFall",
+      "seconds": 0.65,
+      "samples": 153,
+      "minMm": 5.84392,
+      "maxFloorMm": 35.46693,
+      "maxSpacingMm": 1383.57678
+    },
+    {
+      "name": "Landing",
+      "seconds": 0.42,
+      "samples": 161,
+      "minMm": -0.04214,
+      "maxFloorMm": 23.84392,
+      "maxSpacingMm": 1382.13474
+    },
+    {
+      "name": "PunchLeft",
+      "seconds": 0.44,
+      "samples": 145,
+      "minMm": -0.01557,
+      "maxFloorMm": 0.00001,
+      "maxSpacingMm": 815.89405,
+      "plantErrorMm": 0.02214
+    },
+    {
+      "name": "GrabLeft",
+      "seconds": 0.42,
+      "samples": 129,
+      "minMm": -0.00206,
+      "maxFloorMm": 0,
+      "maxSpacingMm": 1033.39542,
+      "plantErrorMm": 0.00218
+    },
+    {
+      "name": "PunchRight",
+      "seconds": 0.44,
+      "samples": 145,
+      "minMm": -0.01595,
+      "maxFloorMm": 0.00001,
+      "maxSpacingMm": 812.10586,
+      "plantErrorMm": 0.02289
+    },
+    {
+      "name": "GrabRight",
+      "seconds": 0.42,
+      "samples": 129,
+      "minMm": -0.002,
+      "maxFloorMm": 0.00001,
+      "maxSpacingMm": 1033.39542,
+      "plantErrorMm": 0.00214
+    },
+    {
+      "name": "GrabTwo",
+      "seconds": 0.48,
+      "samples": 145,
+      "minMm": -0.00863,
+      "maxFloorMm": 0,
+      "maxSpacingMm": 751.9169,
+      "plantErrorMm": 0.00861
+    },
+    {
+      "name": "Carry",
+      "seconds": 1.44,
+      "samples": 201,
+      "minMm": -0.00047,
+      "maxFloorMm": -0.00001,
+      "maxSpacingMm": 599.96274,
+      "gaugeErrorMm": 0.01864,
+      "plantErrorMm": 0.00052
+    },
+    {
+      "name": "ThrowCharge",
+      "seconds": 1.5,
+      "samples": 221,
+      "minMm": -0.00042,
+      "maxFloorMm": -0.00001,
+      "maxSpacingMm": 599.96274,
+      "gaugeErrorMm": 0.01864,
+      "plantErrorMm": 0.00041
+    },
+    {
+      "name": "ThrowRelease",
+      "seconds": 0.56,
+      "samples": 193,
+      "minMm": -0.02202,
+      "maxFloorMm": 0.00001,
+      "maxSpacingMm": 751.91691,
+      "plantErrorMm": 0.022
+    },
+    {
+      "name": "Stumble",
+      "seconds": 0.74,
+      "samples": 233,
+      "minMm": -0.03548,
+      "maxFloorMm": 0.00001,
+      "maxSpacingMm": 1442.1943,
+      "plantErrorMm": 0.03887
+    },
+    {
+      "name": "LedgeHang",
+      "seconds": 1.32,
+      "samples": 225,
+      "minMm": 3.41788,
+      "maxFloorMm": 30.41789,
+      "maxSpacingMm": 820.37338,
+      "hangDriftMm": 0
+    },
+    {
+      "name": "Victory",
+      "seconds": 2.2,
+      "samples": 401,
+      "minMm": -0.01835,
+      "maxFloorMm": 0.00001,
+      "maxSpacingMm": 1161.10401,
+      "plantErrorMm": 0.01836
+    },
+    {
+      "name": "GetUpFaceUp",
+      "seconds": 0.8,
+      "samples": 961,
+      "minMm": -0.01509,
+      "maxFloorMm": 0.04145,
+      "maxSpacingMm": 1310.4562
+    },
+    {
+      "name": "GetUpFaceDown",
+      "seconds": 0.8,
+      "samples": 961,
+      "minMm": -0.11028,
+      "maxFloorMm": 0.21666,
+      "maxSpacingMm": 1310.4562
+    }
+  ],
+  "joins": [
+    {
+      "from": "Jump",
+      "to": "AirborneFall",
+      "offsetMm": 0,
+      "angleDegrees": 0.000002
+    },
+    {
+      "from": "AirborneFall",
+      "to": "Landing",
+      "offsetMm": 0,
+      "angleDegrees": 0.000002
+    },
+    {
+      "from": "Landing",
+      "to": "Idle",
+      "offsetMm": 0,
+      "angleDegrees": 0.000002
+    },
+    {
+      "from": "GrabTwo",
+      "to": "Carry",
+      "offsetMm": 0,
+      "angleDegrees": 0.000002
+    },
+    {
+      "from": "Carry",
+      "to": "ThrowCharge",
+      "offsetMm": 0,
+      "angleDegrees": 0.000002
+    },
+    {
+      "from": "ThrowCharge",
+      "to": "ThrowRelease",
+      "offsetMm": 0,
+      "angleDegrees": 0.000002
+    },
+    {
+      "from": "ThrowRelease",
+      "to": "Idle",
+      "offsetMm": 0,
+      "angleDegrees": 0.000002
+    },
+    {
+      "from": "PunchLeft",
+      "to": "Idle",
+      "offsetMm": 0,
+      "angleDegrees": 0.000002
+    },
+    {
+      "from": "PunchRight",
+      "to": "Idle",
+      "offsetMm": 0,
+      "angleDegrees": 0.000002
+    },
+    {
+      "from": "Victory",
+      "to": "Idle",
+      "offsetMm": 0,
+      "angleDegrees": 0.000002
+    },
+    {
+      "from": "Stumble",
+      "to": "Idle",
+      "offsetMm": 0,
+      "angleDegrees": 0.000002
+    },
+    {
+      "from": "GetUpFaceUp",
+      "to": "Idle",
+      "offsetMm": 0,
+      "angleDegrees": 0
+    },
+    {
+      "from": "GetUpFaceDown",
+      "to": "Idle",
+      "offsetMm": 0,
+      "angleDegrees": 0
+    }
+  ]
+}

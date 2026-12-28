@@ -1,0 +1,104 @@
+{
+  "base": "57c118eaf1d3010c265d0e30259d1110ccdf99a5c556e1fd7959700a9b086d13",
+  "actions": "c6d6f4426624135e2451635b9f116b84597ec1f27b3fdd4359476f5e2d18e130",
+  "actors": 8,
+  "clipsPerActor": 20,
+  "fpsChecks": [
+    {
+      "name": "Run",
+      "fps": 24,
+      "left": 80,
+      "right": 80,
+      "slipMm": 0.0263,
+      "heightErrorMm": 0.10771
+    },
+    {
+      "name": "Run",
+      "fps": 30,
+      "left": 98,
+      "right": 98,
+      "slipMm": 0.02235,
+      "heightErrorMm": 0.09181
+    },
+    {
+      "name": "Run",
+      "fps": 60,
+      "left": 194,
+      "right": 194,
+      "slipMm": 0.02589,
+      "heightErrorMm": 0.10775
+    },
+    {
+      "name": "Run",
+      "fps": 120,
+      "left": 386,
+      "right": 386,
+      "slipMm": 0.0263,
+      "heightErrorMm": 0.10775
+    },
+    {
+      "name": "Run",
+      "fps": 144,
+      "left": 464,
+      "right": 464,
+      "slipMm": 0.02776,
+      "heightErrorMm": 0.11522
+    },
+    {
+      "name": "Run",
+      "fps": 240,
+      "left": 770,
+      "right": 770,
+      "slipMm": 0.02936,
+      "heightErrorMm": 0.12119
+    },
+    {
+      "name": "Sprint",
+      "fps": 24,
+      "left": 63,
+      "right": 62,
+      "slipMm": 0.05277,
+      "heightErrorMm": 0.21934
+    },
+    {
+      "name": "Sprint",
+      "fps": 30,
+      "left": 76,
+      "right": 75,
+      "slipMm": 0.02489,
+      "heightErrorMm": 0.1031
+    },
+    {
+      "name": "Sprint",
+      "fps": 60,
+      "left": 156,
+      "right": 155,
+      "slipMm": 0.02924,
+      "heightErrorMm": 0.12026
+    },
+    {
+      "name": "Sprint",
+      "fps": 120,
+      "left": 311,
+      "right": 310,
+      "slipMm": 0.05277,
+      "heightErrorMm": 0.21934
+    },
+    {
+      "name": "Sprint",
+      "fps": 144,
+      "left": 378,
+      "right": 377,
+      "slipMm": 0.09797,
+      "heightErrorMm": 0.21934
+    },
+    {
+      "name": "Sprint",
+      "fps": 240,
+      "left": 626,
+      "right": 625,
+      "slipMm": 0.0624,
+      "heightErrorMm": 0.21934
+    }
+  ]
+}

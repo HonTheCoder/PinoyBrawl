@@ -1,0 +1,234 @@
+{
+  "handContacts": [],
+  "looks": 16,
+  "comparisons": 23232,
+  "triangles": {
+    "BulalordBody": 13790,
+    "Wristbands": 2984,
+    "Bare": 1772,
+    "Pambahay": 3732,
+    "Tsinelas": 5048,
+    "KantoJersey": 3512,
+    "HighTops": 3288
+  },
+  "samples": [
+    {
+      "name": "Idle",
+      "frames": 33,
+      "minimumYmm": -0.000033
+    },
+    {
+      "name": "Walk",
+      "frames": 33,
+      "minimumYmm": -0.000034
+    },
+    {
+      "name": "Run",
+      "frames": 33,
+      "minimumYmm": -0.00002
+    },
+    {
+      "name": "BakitCupNoodles",
+      "frames": 337,
+      "minimumYmm": -0.029868,
+      "peakSoleDriftMm": 0.031728
+    },
+    {
+      "name": "Sprint",
+      "frames": 33,
+      "minimumYmm": -0.1031
+    },
+    {
+      "name": "Jump",
+      "frames": 33,
+      "minimumYmm": -0.000018
+    },
+    {
+      "name": "AirborneFall",
+      "frames": 33,
+      "minimumYmm": 5.843922
+    },
+    {
+      "name": "Landing",
+      "frames": 33,
+      "minimumYmm": -0.040338
+    },
+    {
+      "name": "PunchLeft",
+      "frames": 33,
+      "minimumYmm": -0.011439
+    },
+    {
+      "name": "GrabLeft",
+      "frames": 33,
+      "minimumYmm": -0.000055
+    },
+    {
+      "name": "PunchRight",
+      "frames": 33,
+      "minimumYmm": -0.011684
+    },
+    {
+      "name": "GrabRight",
+      "frames": 33,
+      "minimumYmm": -0.000053
+    },
+    {
+      "name": "GrabTwo",
+      "frames": 33,
+      "minimumYmm": -0.007246
+    },
+    {
+      "name": "Carry",
+      "frames": 33,
+      "minimumYmm": -0.000359
+    },
+    {
+      "name": "ThrowCharge",
+      "frames": 33,
+      "minimumYmm": -0.000409
+    },
+    {
+      "name": "ThrowRelease",
+      "frames": 33,
+      "minimumYmm": -0.000044
+    },
+    {
+      "name": "Stumble",
+      "frames": 33,
+      "minimumYmm": -0.022761
+    },
+    {
+      "name": "LedgeHang",
+      "frames": 33,
+      "minimumYmm": 3.417876
+    },
+    {
+      "name": "Victory",
+      "frames": 33,
+      "minimumYmm": -0.011984
+    },
+    {
+      "name": "GetUpFaceUp",
+      "frames": 33,
+      "minimumYmm": -0.014801
+    },
+    {
+      "name": "GetUpFaceDown",
+      "frames": 33,
+      "minimumYmm": -0.01798
+    },
+    {
+      "name": "IdleToWalk_L",
+      "frames": 33,
+      "minimumYmm": -0.001809
+    },
+    {
+      "name": "IdleToWalk_R",
+      "frames": 33,
+      "minimumYmm": -0.001798
+    },
+    {
+      "name": "WalkToIdle_L",
+      "frames": 33,
+      "minimumYmm": -0.001762
+    },
+    {
+      "name": "WalkToIdle_R",
+      "frames": 33,
+      "minimumYmm": -0.001782
+    },
+    {
+      "name": "IdleToRun_L",
+      "frames": 33,
+      "minimumYmm": -0.091188
+    },
+    {
+      "name": "IdleToRun_R",
+      "frames": 33,
+      "minimumYmm": -0.091192
+    },
+    {
+      "name": "RunToIdle_L",
+      "frames": 33,
+      "minimumYmm": -0.074894
+    },
+    {
+      "name": "RunToIdle_R",
+      "frames": 33,
+      "minimumYmm": -0.074843
+    },
+    {
+      "name": "WalkToRun_L",
+      "frames": 33,
+      "minimumYmm": -0.093672
+    },
+    {
+      "name": "WalkToRun_R",
+      "frames": 33,
+      "minimumYmm": -0.093667
+    },
+    {
+      "name": "RunToWalk_L",
+      "frames": 33,
+      "minimumYmm": -0.077022
+    },
+    {
+      "name": "RunToWalk_R",
+      "frames": 33,
+      "minimumYmm": -0.077028
+    }
+  ],
+  "gait": {
+    "Walk": {
+      "speed": 0.7083333333333334,
+      "hold": 0.54,
+      "shoes": {
+        "Tsinelas": {
+          "horizontalMm": 0.024798,
+          "verticalMm": 0.067985
+        },
+        "HighTops": {
+          "horizontalMm": 0.024798,
+          "verticalMm": 0.067985
+        }
+      }
+    },
+    "Run": {
+      "speed": 3.8,
+      "hold": 0.1,
+      "shoes": {
+        "Tsinelas": {
+          "horizontalMm": 0.029362,
+          "verticalMm": 0.121197
+        },
+        "HighTops": {
+          "horizontalMm": 0.029362,
+          "verticalMm": 0.121197
+        }
+      }
+    },
+    "Sprint": {
+      "speed": 5.8,
+      "hold": 0.06551724137931035,
+      "shoes": {
+        "Tsinelas": {
+          "horizontalMm": 0.105005,
+          "verticalMm": 0.219486
+        },
+        "HighTops": {
+          "horizontalMm": 0.105005,
+          "verticalMm": 0.219486
+        }
+      }
+    }
+  },
+  "hashes": {
+    "base-humanoid.glb": "57c118eaf1d3010c265d0e30259d1110ccdf99a5c556e1fd7959700a9b086d13",
+    "base-actions.glb": "c6d6f4426624135e2451635b9f116b84597ec1f27b3fdd4359476f5e2d18e130",
+    "transitions.glb": "fdb9b449289b060719c40a23badd3f0b573bf8a2b442cd86e27869f3ed749aa8",
+    "bulalord.glb": "7acc6c880e3670c5ccb8cb0de6473c5f74f20a9c739478814a1e0ad950d9356b",
+    "bulalord-options.glb": "aa907810108196b608c1577a85f2430c1298fb80d277f2271eb112804997d4b6",
+    "Bulalord-33.glb": "63905ba54ab3a0ece4bc8188bb3b1e52944c8c56bc4bbd1e7f3bbf7b780197c6"
+  }
+}

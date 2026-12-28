@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Action studio · Pinoy Brawl</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./gait.css" />
+    <link rel="stylesheet" href="./actions.css" />
+  </head>
+  <body>
+    <header>
+      <div><strong>PINOY BRAWL</strong><span>Character Studio</span></div>
+      <div><a href="./handoff.html">Base GLB</a><a href="./transitions.html">Transitions</a></div>
+    </header>
+    <main>
+      <div class="top">
+        <div>
+          <small>SHARED RIG &nbsp; / &nbsp; MOTION REVIEW</small>
+          <h1>Action studio</h1>
+        </div>
+        <a id="download" download="base-actions.glb" hidden>Download action GLB</a>
+      </div>
+      <div class="work">
+        <article id="player">
+          <div id="stage">
+            <div class="hud">
+              <div>
+                <small id="category"></small>
+                <h2 id="name">Loading…</h2>
+                <span id="sub"></span>
+              </div>
+              <div class="switches">
+                <button id="bones" aria-pressed="false">Skeleton</button
+                ><button id="tool" aria-pressed="true">Grip bar</button>
+              </div>
+            </div>
+            <div id="views">
+              <button data-view="angle">¾ view</button><button data-view="front">Front</button
+              ><button data-view="side">Side</button><button data-view="back">Back</button>
+            </div>
+          </div>
+          <div class="controls">
+            <button id="play" disabled>Play</button>
+            <input type="range" id="time" min="0" max="1" value="0" step="any" aria-label="Clip position" />
+            <output id="timer"></output>
+            <select id="rate" aria-label="Playback rate">
+              <option value="0.125">⅛×</option>
+              <option value=".25">¼×</option>
+              <option value=".5">½×</option>
+              <option value="1" selected>1×</option>
+            </select>
+          </div>
+          <div class="caption"><p id="hint" role="status">Verifying the base rig and action file…</p></div>
+        </article>
+        <article id="library">
+          <h2>Clip library</h2>
+          <div id="groups"></div>
+        </article>
+      </div>
+      <p class="note">
+        Drag to orbit. Scroll to zoom. The preview keeps the character in place. Ground travel, jumps through
+        space and physical grabs belong to the gameplay controller.
+      </p>
+    </main>
+    <script type="module" src="./actions.mjs"></script>
+  </body>
+</html>

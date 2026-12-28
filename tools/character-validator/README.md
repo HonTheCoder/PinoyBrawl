@@ -1,6 +1,34 @@
 # Pinoy Brawl character studio
 
-Phase 5.1 adds an in-place Run to the shared humanoid with red gloves. Idle and Walk remain available. The viewer runs independently of the physics playground. It uses the repository's existing Three.js and Vite dependencies.
+[Approved roster, validation commands and integration notes](PHASE-18.md)
+
+The studio runs independently of the physics playground with the repository's Three.js and Vite dependencies.
+
+## Phase 12 · Buni Fouler
+
+[Open the street kit](http://127.0.0.1:5187/buni.html) · [Buni's technical handoff](../../assets-source/characters/buni_fouler/README.md)
+
+Preview the seven clothing and accessory slots, four palettes and seven optional Buni performances. **Export look** includes the selected kit and 39 review clips. The default GLB embeds ten clips.
+
+## Phase 11 · Nani Pakyaw
+
+[Open the ring kit](http://127.0.0.1:5187/nani.html) · [Wardrobe, animation and test notes](../../assets-source/characters/nani_pakyaw/README.md)
+
+Try the seven cosmetic slots, four palettes and four character performances. **Export look** saves the selected outfit on the approved rig with all 36 review clips. The packaged default contains Idle, Walk, Run and the four Nani performances.
+
+## Phases 7.2–10 · Approved rig and action library
+
+[Review all 20 clips](http://127.0.0.1:5187/actions.html) · [Action handoff and test commands](../../assets-source/characters/base_humanoid/handoff/ACTIONS.md) · [Approved rig](../../assets-source/characters/base_humanoid/rig/approved-rig.json) · [17 additional actions](../../apps/client/public/assets/animations/base-actions.glb)
+
+The gameplay developer approved the existing 1.8 m rig, +Z facing, names and hand anchors. This supersedes pending rig decisions in the older notes. Idle, Walk and Run remain in the original base GLB. The separate action file contains movement, combat, recovery and victory clips. Use the whole base scene for playback.
+
+## Phase 7.1 transition review
+
+[Compare the 12 in-place transitions](http://127.0.0.1:5187/transitions.html) and [read the timing and replay notes](./PHASE-7-1.md). The controller replay also offers an authored study for each fixed path. Choose **Match ground travel** to inspect the Phase 7 baseline.
+
+## Phase 7 controller replay
+
+[Review the recorded controller paths](http://127.0.0.1:5187/integration.html) in the standalone viewer. [Read the measurements, limitations and review decisions](./PHASE-7.md). To regenerate the path data, use `node --experimental-strip-types tools/character-validator/check-integration.mjs --report` from the clone root.
 
 ## Phase 6 developer handoff
 
