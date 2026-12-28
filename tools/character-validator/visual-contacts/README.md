@@ -75,4 +75,3 @@ From the repository root, the following optional commands regenerate the frozen 
 node --experimental-strip-types tools/character-validator/visual-contacts/record.mjs traces-new.json
 node tools/character-validator/visual-contacts/preview.mjs Compare-new.html
 ```
-

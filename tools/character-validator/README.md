@@ -1,5 +1,7 @@
 # Pinoy Brawl character studio
 
+[Approved roster, validation commands and integration notes](PHASE-16.md)
+
 The studio runs independently of the physics playground with the repository's Three.js and Vite dependencies.
 
 ## Phase 12 · Buni Fouler
