@@ -1,0 +1,239 @@
+{
+  "geometrySets": 128,
+  "looks": 512,
+  "minTriangles": 30964,
+  "maxTriangles": 38308,
+  "soleContacts": 42,
+  "samples": [
+    {
+      "name": "Idle",
+      "radius": "0.64",
+      "samples": 386,
+      "minMm": -0.0036
+    },
+    {
+      "name": "Walk",
+      "radius": "0.69",
+      "samples": 117,
+      "minMm": -0.04461
+    },
+    {
+      "name": "Run",
+      "radius": "0.71",
+      "samples": 61,
+      "minMm": -0.08108
+    },
+    {
+      "name": "Sprint",
+      "radius": "0.70",
+      "samples": 50,
+      "minMm": -0.18761
+    },
+    {
+      "name": "Jump",
+      "radius": "0.88",
+      "samples": 57,
+      "minMm": -0.00002
+    },
+    {
+      "name": "AirborneFall",
+      "radius": "0.88",
+      "samples": 79,
+      "minMm": 5.87387
+    },
+    {
+      "name": "Landing",
+      "radius": "0.88",
+      "samples": 52,
+      "minMm": -0.03169
+    },
+    {
+      "name": "PunchLeft",
+      "radius": "0.90",
+      "samples": 54,
+      "minMm": -0.01511
+    },
+    {
+      "name": "GrabLeft",
+      "radius": "0.83",
+      "samples": 52,
+      "minMm": -0.00193
+    },
+    {
+      "name": "PunchRight",
+      "radius": "0.90",
+      "samples": 54,
+      "minMm": -0.01543
+    },
+    {
+      "name": "GrabRight",
+      "radius": "0.84",
+      "samples": 52,
+      "minMm": -0.00187
+    },
+    {
+      "name": "GrabTwo",
+      "radius": "0.79",
+      "samples": 59,
+      "minMm": -0.00813
+    },
+    {
+      "name": "Carry",
+      "radius": "0.72",
+      "samples": 174,
+      "minMm": -0.00045
+    },
+    {
+      "name": "ThrowCharge",
+      "radius": "0.73",
+      "samples": 181,
+      "minMm": -0.00042
+    },
+    {
+      "name": "ThrowRelease",
+      "radius": "0.85",
+      "samples": 69,
+      "minMm": -0.02024
+    },
+    {
+      "name": "Stumble",
+      "radius": "0.91",
+      "samples": 90,
+      "minMm": -0.03478
+    },
+    {
+      "name": "LedgeHang",
+      "radius": "0.64",
+      "samples": 160,
+      "minMm": 3.42535
+    },
+    {
+      "name": "Victory",
+      "radius": "0.80",
+      "samples": 266,
+      "minMm": -0.01759
+    },
+    {
+      "name": "GetUpFaceUp",
+      "radius": "1.22",
+      "samples": 961,
+      "minMm": -0.01509,
+      "gapMm": 0.04145
+    },
+    {
+      "name": "GetUpFaceDown",
+      "radius": "1.24",
+      "samples": 961,
+      "minMm": -0.11029,
+      "gapMm": 0.21666
+    },
+    {
+      "name": "IdleToWalk_L",
+      "radius": "0.67",
+      "samples": 40,
+      "minMm": -0.00184
+    },
+    {
+      "name": "IdleToWalk_R",
+      "radius": "0.67",
+      "samples": 40,
+      "minMm": -0.00183
+    },
+    {
+      "name": "WalkToIdle_L",
+      "radius": "0.68",
+      "samples": 40,
+      "minMm": -0.00174
+    },
+    {
+      "name": "WalkToIdle_R",
+      "radius": "0.68",
+      "samples": 40,
+      "minMm": -0.00179
+    },
+    {
+      "name": "IdleToRun_L",
+      "radius": "0.71",
+      "samples": 20,
+      "minMm": -0.07357
+    },
+    {
+      "name": "IdleToRun_R",
+      "radius": "0.71",
+      "samples": 20,
+      "minMm": -0.07359
+    },
+    {
+      "name": "RunToIdle_L",
+      "radius": "0.70",
+      "samples": 20,
+      "minMm": -0.06127
+    },
+    {
+      "name": "RunToIdle_R",
+      "radius": "0.70",
+      "samples": 20,
+      "minMm": -0.06117
+    },
+    {
+      "name": "WalkToRun_L",
+      "radius": "0.71",
+      "samples": 18,
+      "minMm": -0.07539
+    },
+    {
+      "name": "WalkToRun_R",
+      "radius": "0.71",
+      "samples": 18,
+      "minMm": -0.07539
+    },
+    {
+      "name": "RunToWalk_L",
+      "radius": "0.70",
+      "samples": 18,
+      "minMm": -0.06293
+    },
+    {
+      "name": "RunToWalk_R",
+      "radius": "0.70",
+      "samples": 18,
+      "minMm": -0.06293
+    },
+    {
+      "name": "NiceHop",
+      "radius": "1.10",
+      "samples": 165,
+      "minMm": -0.07243,
+      "plantDriftMm": 0.07921,
+      "airMm": 102.19221,
+      "heightM": 1.839
+    },
+    {
+      "name": "NicePlant",
+      "radius": "0.93",
+      "samples": 189,
+      "minMm": -0.05938,
+      "plantDriftMm": 0.07218,
+      "airMm": 0,
+      "heightM": 1.769
+    },
+    {
+      "name": "NiceBackstep",
+      "radius": "1.06",
+      "samples": 261,
+      "minMm": -0.04076,
+      "plantDriftMm": 0.05192,
+      "airMm": 0,
+      "heightM": 1.767
+    },
+    {
+      "name": "NiceVictory",
+      "radius": "1.15",
+      "samples": 337,
+      "minMm": -0.07582,
+      "plantDriftMm": 0.10063,
+      "airMm": 0.00001,
+      "heightM": 1.767
+    }
+  ]
+}
