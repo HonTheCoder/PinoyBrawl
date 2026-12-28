@@ -2,6 +2,12 @@
 
 The studio runs independently of the physics playground with the repository's Three.js and Vite dependencies.
 
+## Phase 12 · Buni Fouler
+
+[Open the street kit](http://127.0.0.1:5187/buni.html) · [Buni's technical handoff](../../assets-source/characters/buni_fouler/README.md)
+
+Preview the seven clothing and accessory slots, four palettes and seven optional Buni performances. **Export look** includes the selected kit and 39 review clips. The default GLB embeds ten clips.
+
 ## Phase 11 · Nani Pakyaw
 
 [Open the ring kit](http://127.0.0.1:5187/nani.html) · [Wardrobe, animation and test notes](../../assets-source/characters/nani_pakyaw/README.md)

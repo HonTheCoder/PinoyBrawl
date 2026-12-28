@@ -27,6 +27,8 @@ const server = await createServer({
         at('../../apps/client/public/assets/characters/nani-pakyaw/'),
         at('../../assets-source/characters/nani_pakyaw/'),
         at('../../assets-source/characters/base_humanoid/rig/approved-rig.json'),
+        at('../../apps/client/public/assets/characters/buni-fouler/'),
+        at('../../assets-source/characters/buni_fouler/'),
         at('../../node_modules/'),
       ],
     },

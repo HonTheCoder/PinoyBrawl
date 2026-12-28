@@ -1,0 +1,115 @@
+:root {
+  --ink: #112c3d;
+  --gold: #ffc245;
+  --red: #b6284b;
+  background: #e2ece8;
+}
+#stage {
+  background: linear-gradient(166deg, #dbfff4 1%, #7bdbce 55%, #fbe8bd 88%);
+}
+#stage.flat {
+  background: #fbfbf7;
+}
+#stage.flat :is(#sun, .sea),
+#stage.flat:before {
+  display: none;
+}
+@container (max-width: 595px) {
+  .camera {
+    gap: 0;
+    right: 6px;
+    top: 6px;
+  }
+  .camera button {
+    font-size: 12px;
+    padding: 6px 7px;
+  }
+  .title small {
+    letter-spacing: 0;
+    font-size: 8px;
+  }
+  .title {
+    left: 5%;
+    top: 6%;
+  }
+  h1 {
+    font-size: clamp(24px, 7cqw, 37px);
+  }
+}
+@container (max-width: 360px) {
+  .camera {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+}
+#sun {
+  background: linear-gradient(#ffdf70, #fba14a);
+  box-shadow:
+    0 0 0 12px #fffbe02b,
+    0 0 0 28px #fffbe026;
+}
+#sun:after {
+  inset: 0;
+  background: linear-gradient(
+    transparent 54%,
+    #ffe794 54% 55%,
+    transparent 55% 60%,
+    #ffe793 60% 62%,
+    transparent 62% 67%,
+    #ffe997 67% 70%,
+    transparent 70% 75%,
+    #ffeb9e 75% 79%,
+    transparent 79%
+  );
+  mask-image: none;
+  border-radius: 50%;
+}
+.sea {
+  position: absolute;
+  inset: 68% 0 0;
+  background: linear-gradient(
+    to bottom,
+    #25aba6 0 5%,
+    #48caca 5% 8%,
+    #a7f1dc 8% 12%,
+    #78ddd0 12% 19%,
+    #d0f9de 19% 24%,
+    #ffefc9 24%,
+    #ffe5b8 98%
+  );
+  clip-path: polygon(0 0, 30% 3%, 58% 0, 70% 3%, 100% 0, 100% 100%, 0 100%);
+}
+.title small {
+  letter-spacing: 1.2px;
+}
+h1 {
+  text-shadow: 2px 3px #fffbd2;
+}
+#colors button[aria-pressed='true'] {
+  outline-color: #126968;
+}
+#reset {
+  color: #ad2c36;
+}
+#stats {
+  font-size: 12px;
+}
+@media (max-width: 980px) {
+  .row button {
+    font-size: 12px;
+  }
+  #save {
+    padding: 11px;
+  }
+}
+@media (max-width: 460px) {
+  .title small {
+    letter-spacing: 0;
+  }
+  .row button {
+    width: 24vw;
+  }
+  .row > strong {
+    font-size: 12px;
+  }
+}
