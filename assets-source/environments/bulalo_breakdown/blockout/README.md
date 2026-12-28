@@ -1,6 +1,8 @@
 # Bulalord Breakdown
 
-**Layout review 11 · Kalye Mabini · 20 × 20.2 m · Four spawns**
+**Layout review 12 · Kalye Mabini · 20 × 20.2 m · Four player starts**
+
+[Mga sandata](../props/mga_sandata.png) · [Editable weapon set](../props/mga_sandata.blend) · [Weapon placements and grips](#mga-sandata)
 
 [7 Evelyn](evelyn.png) · [Tingi](tingi.png) · [Chichirya](chichirya.png) · [Sukli](sukli.png) · [Mga paninda](../props/meryenda.png)
 
@@ -26,7 +28,7 @@ For the store, the barred selling window, small pass-through and shelf stock ref
 
 ## For teammates
 
-- **[Furnished GLB](../../../../apps/client/public/assets/maps/bulalord_breakdown_furnished.glb)** opens with 232 separate pickups, a parked e-bike and twelve embedded textures. Each pickup has its own node, transform and support metadata. Instances of a model share mesh data. Skip spawning a second set of pickups when using this file.
+- **[Furnished GLB](../../../../apps/client/public/assets/maps/bulalord_breakdown_furnished.glb)** opens with 239 separate pickups, including seven weapons, a parked e-bike and twelve embedded textures. Each pickup has its own node, transform and support metadata. Instances of a model share mesh data. Skip spawning a second set of pickups when using this file.
 - **[Modular GLB](../../../../apps/client/public/assets/maps/bulalord_breakdown_blockout.glb)** includes the environment, spawn points and empty placement nodes for the separate prop files. Choose one map file per scene.
 - Both maps use the same spawn coordinates, kitchen layout, road and vehicle lane. The canal is now 1.52 m across. Its outside wall ends at Z +11.2. Update any external bounds independently.
 
@@ -68,7 +70,29 @@ For a reference shot facing the counter from the dining area, a clear viewing po
 
 ## Load the assets
 
-The modular file holds 48 environment meshes, 232 empty pickup nodes, four starts and three vehicle markers. Furniture and loose items stay separate. Use each placement node’s transform once. Read its glTF extras as `node.userData.kind` and `node.userData.support` in Three.js. Load each model once from [props](../../../../apps/client/public/assets/props/) and share geometry across instances. The support value names the immediate surface or prop. Keep the full node quaternion, including the flipped cups. The placement nodes are siblings with absolute placement in the map's local coordinates. Do not apply a second table offset.
+The modular file holds 48 environment meshes, 239 empty pickup nodes, four starts and three vehicle markers. Furniture and loose items stay separate. Use each placement node’s transform once. Read its glTF extras as `node.userData.kind` and `node.userData.support` in Three.js. Load each model once from [props](../../../../apps/client/public/assets/props/) and share geometry across instances. The support value names the immediate surface or prop. Keep the full node quaternion, including the flipped cups. The placement nodes are siblings with absolute placement in the map's local coordinates. Do not apply a second table offset.
+
+### Mga sandata
+
+![Seven household pickups for Bulalord Breakdown](../props/mga_sandata.png)
+
+Each weapon has one floor placement. The center aisle, player starts and vehicle lane stay clear. The Baguio broom beside the kitchen dustpan remains a separate prop, `walis_tambo_01`. Only the blue-handled broom at the front counter has the weapon flag.
+
+| Model | Placement | Grip | Triangles |
+| --- | --- | --- | ---: |
+| [Hanger](../../../../apps/client/public/assets/props/hanger.glb) | Below the sampayan, near the green crate | Center of the bottom rail | 2,264 |
+| [Tsinelas](../../../../apps/client/public/assets/props/tsinelas.glb) | Foot of the street-side terrace ramp | Heel | 3,368 |
+| [Walis Tambo](../../../../apps/client/public/assets/props/walis.glb) | Against the kitchen counter | Blue shaft | 9,206 |
+| [Walis Tingting](../../../../apps/client/public/assets/props/walis_tingting.glb) | Against the eskinita wall by the liga posters | Below the tie | 4,376 |
+| [Dos por Dos](../../../../apps/client/public/assets/props/dos_por_dos.glb) | Along the wooden terrace | Unmarked end | 2,011 |
+| [Sinturon](../../../../apps/client/public/assets/props/sinturon.glb) | Beside the right dining set | Strap near the buckle | 2,532 |
+| [Tabo](../../../../apps/client/public/assets/props/tabo.glb) | In front of the counter near the refill area | Molded handle | 3,652 |
+
+Filter map nodes by `node.userData.weapon === true`. Read `displayName` for the label and `grip` for a suggested hand position in **local glTF meters**, in X, Y, Z order. Use `node.localToWorld(new THREE.Vector3(...node.userData.grip))` after attaching the node. Preserve the full transform for both leaning brooms. Each standalone GLB contains one pickup. Keep the leather and brass together under the sinturon root. The grip is a point only. The map supplies no collision bodies, damage rules or attack animations.
+
+The [Blender source](../props/mga_sandata.blend) stages the seven meshes for the group render. To export one, duplicate it, clear its location and rotation, and export the selected mesh with custom properties, Y-up and the active Paint colors. The group render and studio lights stay out of the game. The `grip` array already uses glTF axes.
+
+The supplied photos guided the notched plastic hanger, three-color rubber sole, raised red strap, woven arc and flowered handle. [CulturEd](https://philippineculturaleducation.com.ph/bunot-at-walis/) describes the fan-shaped tambo and the tied coconut midribs of a tingting. [Sablan’s broom makers](https://www.sunstar.com.ph/amp/story/baguio/feature/sablans-soft-brooms) informed the golden grass texture. The [dos por dos](https://diksiyonaryo.ph/list/dos) keeps a square section, widened from 5.08 to about 6.6 cm for visibility. The [Philippine water dipper](https://coconuts.co/manila/news/plastic-manufacturer-ororcan-one-ups-mujis-viral-water-dipper-with-treasure-filled-tabo/) informed the bowl and angled handle. The Mabini lumber stamp and Agos label are original designs.
 
 ### 7 Evelyn
 
@@ -96,6 +120,8 @@ The modular file holds 48 environment meshes, 232 empty pickup nodes, four start
 - The new GLBs use floor-level origins and meters. The chair seat is approximately 0.435 m high, the stool 0.43 m. Blender staging objects are for scale and comparison.
 
 ### Pickup inventory
+
+The seven [weapon pickups](#mga-sandata) above complement the 232 items below.
 
 | Kind | Count | Model | Blender source |
 | --- | ---: | --- | --- |
@@ -181,9 +207,11 @@ Each filled tray travels as one unit with its food. Plates, glasses, pots, utens
 
 The overview, floor plan, dining floor and both stock locations are WebGL captures of the furnished GLB. The standalone crate and bottle stills are Blender renders. The viewer’s download matches the exported GLB byte for byte.
 
-Both maps and 71 standalone GLBs passed Khronos glTF validation with zero errors and zero warnings. A clean Blender import of the furnished file recovered 232 pickup meshes, four spawn markers and twelve packed textures. All 21 Blender files reopened. The modular environment has 79,365 triangles. The furnished scene has 545,993 triangles across 284 mesh nodes including the e-bike. Sharing mesh data reduces file size. Profile draw calls and frame times on the target devices before integrating the full scene.
+Both maps and 78 standalone prop GLBs passed Khronos glTF validation with zero errors and zero warnings. A clean Blender import of the furnished file recovered 239 pickup meshes, four spawn markers and twelve packed textures. The modular environment has 79,365 triangles. The furnished scene has 573,402 triangles across 291 mesh nodes including the e-bike. Sharing mesh data reduces file size. Profile draw calls and frame times on the target devices before integrating the full scene.
 
-Both map GLBs passed a same-facing coplanar triangle overlap test. Checks of 7,636 contact samples found all 232 items supported. Some bases touch shallow painted floor details or seams up to 4.4 mm above the base surface. The three coffee strips at Jollikod meet the undersides of their clips. No loose object crosses the proposed vehicle lane at load time.
+Run `node --test tests/weapon-spawns.test.mjs` from the repository root to compare markers, mesh data, grips, ground contact and clearance from player starts. Placement checks on the furnished map found floor contact for all seven weapons and no intersections with surrounding scenery or other props. The nearest weapon bounds were 0.94 m from a player start.
+
+The previous layout passed a same-facing coplanar triangle overlap test. Checks of 7,636 contact samples found all 232 original items supported. Some bases touch shallow painted floor details or seams up to 4.4 mm above the base surface. The three coffee strips at Jollikod meet the undersides of their clips. No loose object crosses the proposed vehicle lane at load time.
 
 The kitchen passed 1,275 vertical probes to 2 m above the floor along an 8.4 × 1.33 m strip behind the counter. The open center passed 551 vertical clearance probes over a 4.14 × 7.48 m grid. The cases passed 288 upward probes above the bottles. Each bottle in a case was moved independently in an offline geometry test, then restored. None of its neighbors moved.
 
