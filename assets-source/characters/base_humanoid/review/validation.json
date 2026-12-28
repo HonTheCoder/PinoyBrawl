@@ -1,0 +1,640 @@
+{
+  "asset": "base-motion.glb",
+  "sha256": "2f89d7106208efa48c051cb122e1a68ab304220ef8345a243ec8092f52a98903",
+  "walkSpeed": 3.8,
+  "soleVertexCount": [
+    21,
+    21
+  ],
+  "supportS": 0.54,
+  "shoeTravelM": [
+    0.3825,
+    0.3825
+  ],
+  "matchingSpeed": 0.7083333,
+  "matchedRate": 5.3647058,
+  "slideAt1xM": 1.6695,
+  "clipChecks": [
+    {
+      "clip": "Idle",
+      "seconds": 3.2,
+      "lowestMm": -0.0036113,
+      "highestSoleMm": 0.0000293,
+      "flatErrorMm": 0.0036113,
+      "idleDriftMm": 0.001601
+    },
+    {
+      "clip": "Walk",
+      "seconds": 0.96,
+      "lowestMm": -0.0681694,
+      "highestSoleMm": 101.1676683,
+      "flatErrorMm": 0.0681694,
+      "idleDriftMm": null
+    }
+  ],
+  "cases": [
+    {
+      "rate": 1,
+      "speed": 0.7083333,
+      "Hz": 0,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000168
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000168
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 3.8,
+      "Hz": 0,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 1.6695,
+          "peakM": 1.6695
+        },
+        {
+          "side": "right",
+          "driftM": 1.6694999,
+          "peakM": 1.6694999
+        }
+      ]
+    },
+    {
+      "rate": 1.5,
+      "speed": 3.8,
+      "Hz": 0,
+      "stanceS": 0.36,
+      "stepsPerSecond": 3.1250001,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        },
+        {
+          "side": "right",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        }
+      ]
+    },
+    {
+      "rate": 2,
+      "speed": 3.8,
+      "Hz": 0,
+      "stanceS": 0.27,
+      "stepsPerSecond": 4.1666668,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        },
+        {
+          "side": "right",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        }
+      ]
+    },
+    {
+      "rate": 5.3647058,
+      "speed": 3.8,
+      "Hz": 0,
+      "stanceS": 0.1006579,
+      "stepsPerSecond": 11.1764707,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000168
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000168
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 0.7083333,
+      "Hz": 30,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000139
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000139
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 3.8,
+      "Hz": 30,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 1.6695,
+          "peakM": 1.6695
+        },
+        {
+          "side": "right",
+          "driftM": 1.6694999,
+          "peakM": 1.6694999
+        }
+      ]
+    },
+    {
+      "rate": 1.5,
+      "speed": 3.8,
+      "Hz": 30,
+      "stanceS": 0.36,
+      "stepsPerSecond": 3.1250001,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        },
+        {
+          "side": "right",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        }
+      ]
+    },
+    {
+      "rate": 2,
+      "speed": 3.8,
+      "Hz": 30,
+      "stanceS": 0.27,
+      "stepsPerSecond": 4.1666668,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        },
+        {
+          "side": "right",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        }
+      ]
+    },
+    {
+      "rate": 5.3647058,
+      "speed": 3.8,
+      "Hz": 30,
+      "stanceS": 0.1006579,
+      "stepsPerSecond": 11.1764707,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000142
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000142
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 0.7083333,
+      "Hz": 60,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000148
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000148
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 3.8,
+      "Hz": 60,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 1.6695,
+          "peakM": 1.6695
+        },
+        {
+          "side": "right",
+          "driftM": 1.6694999,
+          "peakM": 1.6694999
+        }
+      ]
+    },
+    {
+      "rate": 1.5,
+      "speed": 3.8,
+      "Hz": 60,
+      "stanceS": 0.36,
+      "stepsPerSecond": 3.1250001,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        },
+        {
+          "side": "right",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        }
+      ]
+    },
+    {
+      "rate": 2,
+      "speed": 3.8,
+      "Hz": 60,
+      "stanceS": 0.27,
+      "stepsPerSecond": 4.1666668,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        },
+        {
+          "side": "right",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        }
+      ]
+    },
+    {
+      "rate": 5.3647058,
+      "speed": 3.8,
+      "Hz": 60,
+      "stanceS": 0.1006579,
+      "stepsPerSecond": 11.1764707,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000142
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000142
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 0.7083333,
+      "Hz": 120,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000162
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000162
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 3.8,
+      "Hz": 120,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 1.6695,
+          "peakM": 1.6695
+        },
+        {
+          "side": "right",
+          "driftM": 1.6694999,
+          "peakM": 1.6694999
+        }
+      ]
+    },
+    {
+      "rate": 1.5,
+      "speed": 3.8,
+      "Hz": 120,
+      "stanceS": 0.36,
+      "stepsPerSecond": 3.1250001,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        },
+        {
+          "side": "right",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        }
+      ]
+    },
+    {
+      "rate": 2,
+      "speed": 3.8,
+      "Hz": 120,
+      "stanceS": 0.27,
+      "stepsPerSecond": 4.1666668,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        },
+        {
+          "side": "right",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        }
+      ]
+    },
+    {
+      "rate": 5.3647058,
+      "speed": 3.8,
+      "Hz": 120,
+      "stanceS": 0.1006579,
+      "stepsPerSecond": 11.1764707,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000148
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000148
+        }
+      ]
+    }
+  ],
+  "traces": [
+    {
+      "lane": "+X",
+      "seconds": 3,
+      "meanSpeed": 3.7374613,
+      "belowHalfSpeedTicks": 3,
+      "airborneTicks": 0,
+      "contacts": [
+        {
+          "foot": "left",
+          "driftM": 1.6080119
+        },
+        {
+          "foot": "right",
+          "driftM": 1.66951
+        },
+        {
+          "foot": "left",
+          "driftM": 1.6692019
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6186559
+        },
+        {
+          "foot": "left",
+          "driftM": 1.5444281
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6690408
+        }
+      ]
+    },
+    {
+      "lane": "-Z",
+      "seconds": 3,
+      "meanSpeed": 3.7229125,
+      "belowHalfSpeedTicks": 4,
+      "airborneTicks": 0,
+      "contacts": [
+        {
+          "foot": "left",
+          "driftM": 1.6245448
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6695237
+        },
+        {
+          "foot": "left",
+          "driftM": 1.5447528
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6694024
+        },
+        {
+          "foot": "left",
+          "driftM": 1.6082081
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6693409
+        }
+      ]
+    },
+    {
+      "lane": "-X",
+      "seconds": 3,
+      "meanSpeed": 3.7214025,
+      "belowHalfSpeedTicks": 4,
+      "airborneTicks": 0,
+      "contacts": [
+        {
+          "foot": "left",
+          "driftM": 1.6245454
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6695238
+        },
+        {
+          "foot": "left",
+          "driftM": 1.6058603
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6694448
+        },
+        {
+          "foot": "left",
+          "driftM": 1.5423515
+        },
+        {
+          "foot": "right",
+          "driftM": 1.669394
+        }
+      ]
+    }
+  ],
+  "fades": [
+    {
+      "from": "Idle",
+      "to": "Walk",
+      "seconds": 0.1,
+      "zero": {
+        "walkStart": 0,
+        "lowestMm": -12.7261555,
+        "highestLowerSoleMm": 0.0000157
+      },
+      "best": {
+        "walkStart": 0.78125,
+        "lowestMm": -1.8635826,
+        "highestLowerSoleMm": 0.0000157
+      },
+      "worst": {
+        "walkStart": 0.03125,
+        "lowestMm": -15.1231342,
+        "highestLowerSoleMm": 0.0000157
+      }
+    },
+    {
+      "from": "Idle",
+      "to": "Walk",
+      "seconds": 0.2,
+      "zero": {
+        "walkStart": 0,
+        "lowestMm": -15.2931687,
+        "highestLowerSoleMm": 0.0000175
+      },
+      "best": {
+        "walkStart": 0.71875,
+        "lowestMm": -1.9088668,
+        "highestLowerSoleMm": 0.000024
+      },
+      "worst": {
+        "walkStart": 0,
+        "lowestMm": -15.2931687,
+        "highestLowerSoleMm": 0.0000175
+      }
+    },
+    {
+      "from": "Idle",
+      "to": "Walk",
+      "seconds": 0.3,
+      "zero": {
+        "walkStart": 0,
+        "lowestMm": -13.9035851,
+        "highestLowerSoleMm": 0.0000157
+      },
+      "best": {
+        "walkStart": 0.6875,
+        "lowestMm": -2.5479083,
+        "highestLowerSoleMm": 0.0000157
+      },
+      "worst": {
+        "walkStart": 0.9375,
+        "lowestMm": -15.4057243,
+        "highestLowerSoleMm": 0.0000295
+      }
+    },
+    {
+      "from": "Walk",
+      "to": "Idle",
+      "seconds": 0.1,
+      "zero": {
+        "walkStart": 0,
+        "lowestMm": -12.7494877,
+        "highestLowerSoleMm": 0.000008
+      },
+      "best": {
+        "walkStart": 0.78125,
+        "lowestMm": -1.8659606,
+        "highestLowerSoleMm": 0.0000286
+      },
+      "worst": {
+        "walkStart": 0.03125,
+        "lowestMm": -15.1527962,
+        "highestLowerSoleMm": 0.000008
+      }
+    },
+    {
+      "from": "Walk",
+      "to": "Idle",
+      "seconds": 0.2,
+      "zero": {
+        "walkStart": 0,
+        "lowestMm": -14.8809085,
+        "highestLowerSoleMm": 0.0000254
+      },
+      "best": {
+        "walkStart": 0.6875,
+        "lowestMm": -1.9265545,
+        "highestLowerSoleMm": 0.0000254
+      },
+      "worst": {
+        "walkStart": 0.96875,
+        "lowestMm": -15.1481205,
+        "highestLowerSoleMm": 0.0000254
+      }
+    },
+    {
+      "from": "Walk",
+      "to": "Idle",
+      "seconds": 0.3,
+      "zero": {
+        "walkStart": 0,
+        "lowestMm": -11.8915078,
+        "highestLowerSoleMm": -4e-7
+      },
+      "best": {
+        "walkStart": 0.59375,
+        "lowestMm": -2.6004805,
+        "highestLowerSoleMm": -7e-7
+      },
+      "worst": {
+        "walkStart": 0.9375,
+        "lowestMm": -15.4057243,
+        "highestLowerSoleMm": -7e-7
+      }
+    }
+  ]
+}

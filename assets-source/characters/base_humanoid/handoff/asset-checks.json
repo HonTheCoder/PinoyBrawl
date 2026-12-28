@@ -1,0 +1,44 @@
+{
+  "review": {
+    "bytes": 1070448,
+    "sha256": "35cb2a3ef1e3154853bf2ea8fc6732dfdf65d508bacd670260d806a4f0189ce9",
+    "cacheMissesLRU16": 23674
+  },
+  "handoff": {
+    "bytes": 836080,
+    "sha256": "57c118eaf1d3010c265d0e30259d1110ccdf99a5c556e1fd7959700a9b086d13",
+    "cacheMissesLRU16": 16264
+  },
+  "savedPercent": 21.89,
+  "vertices": 12426,
+  "triangles": 24364,
+  "bones": 20,
+  "maxColorDelta": 0.000007192367501514946,
+  "maxWeightDelta": 0.000009161208890495764,
+  "clips": [
+    {
+      "name": "Idle",
+      "seconds": 3.2,
+      "tracks": 20,
+      "frames": 193,
+      "keysIdentical": true,
+      "maxVertexDeltaMm": 0.001244401750463736
+    },
+    {
+      "name": "Walk",
+      "seconds": 0.96,
+      "tracks": 20,
+      "frames": 193,
+      "keysIdentical": true,
+      "maxVertexDeltaMm": 0.001349258324231736
+    },
+    {
+      "name": "Run",
+      "seconds": 0.5,
+      "tracks": 20,
+      "frames": 321,
+      "keysIdentical": true,
+      "maxVertexDeltaMm": 0.0016551748372455226
+    }
+  ]
+}

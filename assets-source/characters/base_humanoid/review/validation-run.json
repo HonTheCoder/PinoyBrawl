@@ -1,0 +1,1168 @@
+{
+  "asset": "base-motion-run.glb",
+  "run": {
+    "duration": 0.5,
+    "speed": 3.8,
+    "travel": 1.9,
+    "support": 0.1,
+    "stepsPerSecond": 4,
+    "results": [
+      {
+        "side": "left",
+        "verticalMm": 0.121197,
+        "endMm": 0.000014,
+        "peakMm": 0.029362,
+        "minSwingMm": 0.335691,
+        "apexMm": 113.424055,
+        "schedules": [
+          {
+            "hz": 0,
+            "offsets": 1,
+            "peakMm": 0.029362
+          },
+          {
+            "hz": 24,
+            "offsets": 8,
+            "peakMm": 0.026305
+          },
+          {
+            "hz": 30,
+            "offsets": 8,
+            "peakMm": 0.022336
+          },
+          {
+            "hz": 60,
+            "offsets": 8,
+            "peakMm": 0.02589
+          },
+          {
+            "hz": 90,
+            "offsets": 8,
+            "peakMm": 0.029073
+          },
+          {
+            "hz": 120,
+            "offsets": 8,
+            "peakMm": 0.026305
+          },
+          {
+            "hz": 144,
+            "offsets": 8,
+            "peakMm": 0.027761
+          },
+          {
+            "hz": 240,
+            "offsets": 8,
+            "peakMm": 0.029358
+          }
+        ]
+      },
+      {
+        "side": "right",
+        "verticalMm": 0.121197,
+        "endMm": 0.000014,
+        "peakMm": 0.029355,
+        "minSwingMm": 0.335692,
+        "apexMm": 113.424056,
+        "schedules": [
+          {
+            "hz": 0,
+            "offsets": 1,
+            "peakMm": 0.029355
+          },
+          {
+            "hz": 24,
+            "offsets": 8,
+            "peakMm": 0.026305
+          },
+          {
+            "hz": 30,
+            "offsets": 8,
+            "peakMm": 0.022346
+          },
+          {
+            "hz": 60,
+            "offsets": 8,
+            "peakMm": 0.025877
+          },
+          {
+            "hz": 90,
+            "offsets": 8,
+            "peakMm": 0.029068
+          },
+          {
+            "hz": 120,
+            "offsets": 8,
+            "peakMm": 0.026305
+          },
+          {
+            "hz": 144,
+            "offsets": 8,
+            "peakMm": 0.02775
+          },
+          {
+            "hz": 240,
+            "offsets": 8,
+            "peakMm": 0.029351
+          }
+        ]
+      }
+    ]
+  },
+  "sha256": "35cb2a3ef1e3154853bf2ea8fc6732dfdf65d508bacd670260d806a4f0189ce9",
+  "walkSpeed": 3.8,
+  "soleVertexCount": [
+    21,
+    21
+  ],
+  "supportS": 0.54,
+  "shoeTravelM": [
+    0.3825,
+    0.3825
+  ],
+  "matchingSpeed": 0.7083333,
+  "matchedRate": 5.3647058,
+  "slideAt1xM": 1.6695,
+  "clipChecks": [
+    {
+      "clip": "Idle",
+      "seconds": 3.2,
+      "lowestMm": -0.0036113,
+      "highestSoleMm": 0.0000293,
+      "flatErrorMm": 0.0036113,
+      "idleDriftMm": 0.001601
+    },
+    {
+      "clip": "Walk",
+      "seconds": 0.96,
+      "lowestMm": -0.0681694,
+      "highestSoleMm": 101.1676683,
+      "flatErrorMm": 0.0681694,
+      "idleDriftMm": null
+    },
+    {
+      "clip": "Run",
+      "seconds": 0.5,
+      "lowestMm": -0.1211974,
+      "highestSoleMm": 113.4060758,
+      "flatErrorMm": 0.1211974,
+      "idleDriftMm": null
+    }
+  ],
+  "cases": [
+    {
+      "rate": 1,
+      "speed": 0.7083333,
+      "Hz": 0,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000168
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000168
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 3.8,
+      "Hz": 0,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 1.6695,
+          "peakM": 1.6695
+        },
+        {
+          "side": "right",
+          "driftM": 1.6694999,
+          "peakM": 1.6694999
+        }
+      ]
+    },
+    {
+      "rate": 1.5,
+      "speed": 3.8,
+      "Hz": 0,
+      "stanceS": 0.36,
+      "stepsPerSecond": 3.1250001,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        },
+        {
+          "side": "right",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        }
+      ]
+    },
+    {
+      "rate": 2,
+      "speed": 3.8,
+      "Hz": 0,
+      "stanceS": 0.27,
+      "stepsPerSecond": 4.1666668,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        },
+        {
+          "side": "right",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        }
+      ]
+    },
+    {
+      "rate": 5.3647058,
+      "speed": 3.8,
+      "Hz": 0,
+      "stanceS": 0.1006579,
+      "stepsPerSecond": 11.1764707,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000168
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000168
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 0.7083333,
+      "Hz": 30,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000139
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000139
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 3.8,
+      "Hz": 30,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 1.6695,
+          "peakM": 1.6695
+        },
+        {
+          "side": "right",
+          "driftM": 1.6694999,
+          "peakM": 1.6694999
+        }
+      ]
+    },
+    {
+      "rate": 1.5,
+      "speed": 3.8,
+      "Hz": 30,
+      "stanceS": 0.36,
+      "stepsPerSecond": 3.1250001,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        },
+        {
+          "side": "right",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        }
+      ]
+    },
+    {
+      "rate": 2,
+      "speed": 3.8,
+      "Hz": 30,
+      "stanceS": 0.27,
+      "stepsPerSecond": 4.1666668,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        },
+        {
+          "side": "right",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        }
+      ]
+    },
+    {
+      "rate": 5.3647058,
+      "speed": 3.8,
+      "Hz": 30,
+      "stanceS": 0.1006579,
+      "stepsPerSecond": 11.1764707,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000142
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000142
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 0.7083333,
+      "Hz": 60,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000148
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000148
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 3.8,
+      "Hz": 60,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 1.6695,
+          "peakM": 1.6695
+        },
+        {
+          "side": "right",
+          "driftM": 1.6694999,
+          "peakM": 1.6694999
+        }
+      ]
+    },
+    {
+      "rate": 1.5,
+      "speed": 3.8,
+      "Hz": 60,
+      "stanceS": 0.36,
+      "stepsPerSecond": 3.1250001,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        },
+        {
+          "side": "right",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        }
+      ]
+    },
+    {
+      "rate": 2,
+      "speed": 3.8,
+      "Hz": 60,
+      "stanceS": 0.27,
+      "stepsPerSecond": 4.1666668,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        },
+        {
+          "side": "right",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        }
+      ]
+    },
+    {
+      "rate": 5.3647058,
+      "speed": 3.8,
+      "Hz": 60,
+      "stanceS": 0.1006579,
+      "stepsPerSecond": 11.1764707,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000142
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000142
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 0.7083333,
+      "Hz": 120,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000162
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000162
+        }
+      ]
+    },
+    {
+      "rate": 1,
+      "speed": 3.8,
+      "Hz": 120,
+      "stanceS": 0.54,
+      "stepsPerSecond": 2.0833334,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 1.6695,
+          "peakM": 1.6695
+        },
+        {
+          "side": "right",
+          "driftM": 1.6694999,
+          "peakM": 1.6694999
+        }
+      ]
+    },
+    {
+      "rate": 1.5,
+      "speed": 3.8,
+      "Hz": 120,
+      "stanceS": 0.36,
+      "stepsPerSecond": 3.1250001,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        },
+        {
+          "side": "right",
+          "driftM": 0.9855,
+          "peakM": 0.9855
+        }
+      ]
+    },
+    {
+      "rate": 2,
+      "speed": 3.8,
+      "Hz": 120,
+      "stanceS": 0.27,
+      "stepsPerSecond": 4.1666668,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        },
+        {
+          "side": "right",
+          "driftM": 0.6435,
+          "peakM": 0.6435
+        }
+      ]
+    },
+    {
+      "rate": 5.3647058,
+      "speed": 3.8,
+      "Hz": 120,
+      "stanceS": 0.1006579,
+      "stepsPerSecond": 11.1764707,
+      "results": [
+        {
+          "side": "left",
+          "driftM": 0,
+          "peakM": 0.0000148
+        },
+        {
+          "side": "right",
+          "driftM": 0,
+          "peakM": 0.0000148
+        }
+      ]
+    }
+  ],
+  "traces": [
+    {
+      "lane": "+X",
+      "seconds": 3,
+      "meanSpeed": 3.7374613,
+      "belowHalfSpeedTicks": 3,
+      "airborneTicks": 0,
+      "contacts": [
+        {
+          "foot": "left",
+          "driftM": 1.6080119
+        },
+        {
+          "foot": "right",
+          "driftM": 1.66951
+        },
+        {
+          "foot": "left",
+          "driftM": 1.6692019
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6186559
+        },
+        {
+          "foot": "left",
+          "driftM": 1.5444281
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6690408
+        }
+      ],
+      "runReplay": {
+        "elapsed": {
+          "contacts": [
+            {
+              "foot": "left",
+              "peakMm": 61.41943,
+              "centerMm": 61.417938
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.075613,
+              "centerMm": 0.057427
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.024853,
+              "centerMm": 0.023152
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.021335,
+              "centerMm": 0.01843
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.028005,
+              "centerMm": 0.024587
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.295085,
+              "centerMm": 0.295003
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.030355,
+              "centerMm": 0.025949
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.197807,
+              "centerMm": 0.153821
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.140195,
+              "centerMm": 0.090242
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.117566,
+              "centerMm": 0.088324
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.195656,
+              "centerMm": 0.136179
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.108966,
+              "centerMm": 0.096637
+            }
+          ],
+          "peakMm": 61.41943,
+          "worstOf16Mm": 63.441032,
+          "worstCenterMm": 63.427509
+        },
+        "distanceMatched": {
+          "contacts": [
+            {
+              "foot": "left",
+              "peakMm": 0.055615,
+              "centerMm": 0.038786
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.066299,
+              "centerMm": 0.051089
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.025478,
+              "centerMm": 0.022731
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.021155,
+              "centerMm": 0.019051
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.027612,
+              "centerMm": 0.024273
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.055787,
+              "centerMm": 0.042391
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.030502,
+              "centerMm": 0.026218
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.145582,
+              "centerMm": 0.093183
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.469703,
+              "centerMm": 0.277625
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.166066,
+              "centerMm": 0.1057
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.368546,
+              "centerMm": 0.229055
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.191714,
+              "centerMm": 0.108233
+            }
+          ],
+          "peakMm": 0.469703,
+          "worstOf16Mm": 0.65216,
+          "worstCenterMm": 0.441028,
+          "allVerticesWithinHalfMm": false
+        }
+      }
+    },
+    {
+      "lane": "-Z",
+      "seconds": 3,
+      "meanSpeed": 3.7229125,
+      "belowHalfSpeedTicks": 4,
+      "airborneTicks": 0,
+      "contacts": [
+        {
+          "foot": "left",
+          "driftM": 1.6245448
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6695237
+        },
+        {
+          "foot": "left",
+          "driftM": 1.5447528
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6694024
+        },
+        {
+          "foot": "left",
+          "driftM": 1.6082081
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6693409
+        }
+      ],
+      "runReplay": {
+        "elapsed": {
+          "contacts": [
+            {
+              "foot": "left",
+              "peakMm": 0.028303,
+              "centerMm": 0.024769
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.023041,
+              "centerMm": 0.021731
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.026597,
+              "centerMm": 0.023526
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.021415,
+              "centerMm": 0.020032
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.027722,
+              "centerMm": 0.02438
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.05963,
+              "centerMm": 0.052421
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.143146,
+              "centerMm": 0.10665
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.023116,
+              "centerMm": 0.022439
+            },
+            {
+              "foot": "left",
+              "peakMm": 61.118695,
+              "centerMm": 61.100042
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.141309,
+              "centerMm": 0.086454
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.103334,
+              "centerMm": 0.076637
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.291256,
+              "centerMm": 0.205206
+            }
+          ],
+          "peakMm": 61.118695,
+          "worstOf16Mm": 63.418349,
+          "worstCenterMm": 63.406672
+        },
+        "distanceMatched": {
+          "contacts": [
+            {
+              "foot": "left",
+              "peakMm": 0.02813,
+              "centerMm": 0.024587
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.023235,
+              "centerMm": 0.021848
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.026645,
+              "centerMm": 0.023564
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.02119,
+              "centerMm": 0.020146
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.027456,
+              "centerMm": 0.024112
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.352324,
+              "centerMm": 0.220652
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.085696,
+              "centerMm": 0.06448
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.025435,
+              "centerMm": 0.022732
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.065599,
+              "centerMm": 0.047856
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.160599,
+              "centerMm": 0.095504
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.035515,
+              "centerMm": 0.028432
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.17575,
+              "centerMm": 0.128675
+            }
+          ],
+          "peakMm": 0.352324,
+          "worstOf16Mm": 0.454378,
+          "worstCenterMm": 0.331978,
+          "allVerticesWithinHalfMm": true
+        }
+      }
+    },
+    {
+      "lane": "-X",
+      "seconds": 3,
+      "meanSpeed": 3.7214025,
+      "belowHalfSpeedTicks": 4,
+      "airborneTicks": 0,
+      "contacts": [
+        {
+          "foot": "left",
+          "driftM": 1.6245454
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6695238
+        },
+        {
+          "foot": "left",
+          "driftM": 1.6058603
+        },
+        {
+          "foot": "right",
+          "driftM": 1.6694448
+        },
+        {
+          "foot": "left",
+          "driftM": 1.5423515
+        },
+        {
+          "foot": "right",
+          "driftM": 1.669394
+        }
+      ],
+      "runReplay": {
+        "elapsed": {
+          "contacts": [
+            {
+              "foot": "left",
+              "peakMm": 0.026507,
+              "centerMm": 0.023541
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.031005,
+              "centerMm": 0.026603
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.027067,
+              "centerMm": 0.023833
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.037067,
+              "centerMm": 0.030677
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.026412,
+              "centerMm": 0.023471
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.061702,
+              "centerMm": 0.05337
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.022572,
+              "centerMm": 0.019071
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.026997,
+              "centerMm": 0.023962
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.115947,
+              "centerMm": 0.084964
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.480689,
+              "centerMm": 0.360289
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.126038,
+              "centerMm": 0.084222
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.112558,
+              "centerMm": 0.089931
+            }
+          ],
+          "peakMm": 0.480689,
+          "worstOf16Mm": 126.925517,
+          "worstCenterMm": 126.892412
+        },
+        "distanceMatched": {
+          "contacts": [
+            {
+              "foot": "left",
+              "peakMm": 0.026331,
+              "centerMm": 0.023357
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.030486,
+              "centerMm": 0.026206
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.02711,
+              "centerMm": 0.023889
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.035782,
+              "centerMm": 0.029875
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.026298,
+              "centerMm": 0.023341
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.331233,
+              "centerMm": 0.203073
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.021237,
+              "centerMm": 0.019112
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.027318,
+              "centerMm": 0.024019
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.052167,
+              "centerMm": 0.040102
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.281172,
+              "centerMm": 0.198814
+            },
+            {
+              "foot": "left",
+              "peakMm": 0.13368,
+              "centerMm": 0.093442
+            },
+            {
+              "foot": "right",
+              "peakMm": 0.175463,
+              "centerMm": 0.123933
+            }
+          ],
+          "peakMm": 0.331233,
+          "worstOf16Mm": 0.521984,
+          "worstCenterMm": 0.385944,
+          "allVerticesWithinHalfMm": false
+        }
+      }
+    }
+  ],
+  "fades": [
+    {
+      "from": "Idle",
+      "to": "Walk",
+      "seconds": 0.1,
+      "zero": {
+        "walkStart": 0,
+        "lowestMm": -12.7261555,
+        "highestLowerSoleMm": 0.0000157
+      },
+      "best": {
+        "walkStart": 0.78125,
+        "lowestMm": -1.8635826,
+        "highestLowerSoleMm": 0.0000157
+      },
+      "worst": {
+        "walkStart": 0.03125,
+        "lowestMm": -15.1231342,
+        "highestLowerSoleMm": 0.0000157
+      }
+    },
+    {
+      "from": "Idle",
+      "to": "Walk",
+      "seconds": 0.2,
+      "zero": {
+        "walkStart": 0,
+        "lowestMm": -15.2931687,
+        "highestLowerSoleMm": 0.0000175
+      },
+      "best": {
+        "walkStart": 0.71875,
+        "lowestMm": -1.9088668,
+        "highestLowerSoleMm": 0.000024
+      },
+      "worst": {
+        "walkStart": 0,
+        "lowestMm": -15.2931687,
+        "highestLowerSoleMm": 0.0000175
+      }
+    },
+    {
+      "from": "Idle",
+      "to": "Walk",
+      "seconds": 0.3,
+      "zero": {
+        "walkStart": 0,
+        "lowestMm": -13.9035851,
+        "highestLowerSoleMm": 0.0000157
+      },
+      "best": {
+        "walkStart": 0.6875,
+        "lowestMm": -2.5479083,
+        "highestLowerSoleMm": 0.0000157
+      },
+      "worst": {
+        "walkStart": 0.9375,
+        "lowestMm": -15.4057243,
+        "highestLowerSoleMm": 0.0000295
+      }
+    },
+    {
+      "from": "Walk",
+      "to": "Idle",
+      "seconds": 0.1,
+      "zero": {
+        "walkStart": 0,
+        "lowestMm": -12.7494877,
+        "highestLowerSoleMm": 0.000008
+      },
+      "best": {
+        "walkStart": 0.78125,
+        "lowestMm": -1.8659606,
+        "highestLowerSoleMm": 0.0000286
+      },
+      "worst": {
+        "walkStart": 0.03125,
+        "lowestMm": -15.1527962,
+        "highestLowerSoleMm": 0.000008
+      }
+    },
+    {
+      "from": "Walk",
+      "to": "Idle",
+      "seconds": 0.2,
+      "zero": {
+        "walkStart": 0,
+        "lowestMm": -14.8809085,
+        "highestLowerSoleMm": 0.0000254
+      },
+      "best": {
+        "walkStart": 0.6875,
+        "lowestMm": -1.9265545,
+        "highestLowerSoleMm": 0.0000254
+      },
+      "worst": {
+        "walkStart": 0.96875,
+        "lowestMm": -15.1481205,
+        "highestLowerSoleMm": 0.0000254
+      }
+    },
+    {
+      "from": "Walk",
+      "to": "Idle",
+      "seconds": 0.3,
+      "zero": {
+        "walkStart": 0,
+        "lowestMm": -11.8915078,
+        "highestLowerSoleMm": -4e-7
+      },
+      "best": {
+        "walkStart": 0.59375,
+        "lowestMm": -2.6004805,
+        "highestLowerSoleMm": -7e-7
+      },
+      "worst": {
+        "walkStart": 0.9375,
+        "lowestMm": -15.4057243,
+        "highestLowerSoleMm": -7e-7
+      }
+    }
+  ]
+}
