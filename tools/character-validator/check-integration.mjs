@@ -160,7 +160,7 @@ function record(id, label, change) {
     const player = new PlayerController(world)
     world.step()
     function step(forward, yaw = Math.PI) {
-      player.move({ forward, right: 0, sprint: false, jump: false }, yaw)
+      player.move({ forward, right: 0, sprint: false, jump: false }, yaw, { x: 0, y: 0, z: 0 })
       world.step()
       player.capturePosition()
     }

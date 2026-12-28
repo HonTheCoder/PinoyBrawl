@@ -156,7 +156,7 @@ function lane(yaw) {
     const player = new PlayerController(world)
     world.step()
     const tick = (forward) => {
-      player.move({ forward, right: 0, sprint: false, jump: false }, yaw)
+      player.move({ forward, right: 0, sprint: false, jump: false }, yaw, { x: 0, y: 0, z: 0 })
       world.step()
       player.capturePosition()
       return { ...player.position, heading: player.heading }
