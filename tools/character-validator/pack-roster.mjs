@@ -36,7 +36,7 @@ for (const [name, where] of [
   stage('assets/animations/' + name + '.glb', bytes)
   stage('reports/' + name + '.json', metadata)
 }
-for (const name of ['nani-pakyaw', 'buni-fouler']) {
+for (const name of ['nani-pakyaw', 'buni-fouler', 'bulalord']) {
   const dir = 'characters/' + name + '/'
   const check = JSON.parse(
     await readFile(at('../../assets-source/characters/' + name.replace('-', '_') + '/checks.json')),
@@ -75,6 +75,10 @@ for (const options of [false, true]) {
   stage('assets/characters/nice-gondo/' + file + '.glb', bytes)
 }
 for (const [path, bytes] of Object.entries(archive)) {
+  if (path.endsWith('.glb')) {
+    const published = await readFile(resolve(source, path.slice('assets/'.length)))
+    assert(bytes.equals(published), path + ' differs from the public asset')
+  }
   const file = resolve(dest, path)
   await mkdir(dirname(file), { recursive: true })
   await writeFile(file, bytes, { flag: 'wx' })

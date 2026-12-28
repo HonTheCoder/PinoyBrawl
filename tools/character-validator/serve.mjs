@@ -29,6 +29,8 @@ const server = await createServer({
         at('../../assets-source/characters/base_humanoid/rig/approved-rig.json'),
         at('../../apps/client/public/assets/characters/buni-fouler/'),
         at('../../assets-source/characters/buni_fouler/'),
+        at('../../apps/client/public/assets/characters/bulalord/'),
+        at('../../assets-source/characters/bulalord/'),
         at('../../node_modules/'),
       ],
     },

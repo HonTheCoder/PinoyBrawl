@@ -81,7 +81,7 @@ for (const f of roster.fighters) {
 }
 assert.deepEqual(
   rosterActors.map((r) => r.shoes.length),
-  [1, 2, 2, 2],
+  [1, ...roster.fighters.map(() => 2)],
 )
 const horizontal = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 function frame(p, t, wall) {
@@ -411,8 +411,9 @@ for (const f of roster.fighters) {
     mb.stopAllAction()
   }
 }
-assert.equal(names.size, 47)
-checks.push('bypass and restoration across all 47 distinct clips')
+assert.equal(names.size, roster.uniqueClips)
+assert.deepEqual(names, new Set([...roster.shared, ...roster.fighters.flatMap((f) => f.signature)]))
+checks.push('bypass and restoration across all ' + names.size + ' distinct clips')
 console.log(checks)
 if (report && report !== '--quick')
   await writeFile(report, JSON.stringify({ routes, laneResults, checks }, null, 2) + '\n')

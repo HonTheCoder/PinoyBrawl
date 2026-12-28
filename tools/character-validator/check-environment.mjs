@@ -13,13 +13,10 @@ import { HybridRagdollView } from '../../src/rendering/HybridRagdollView.ts'
 import { StickyHands } from '../../src/interactions/StickyHands.ts'
 import { PropCarry } from '../../src/interactions/PropCarry.ts'
 import { createVisualContacts } from './visual-contacts/visual-contacts.ts'
-import * as nani from '../../assets-source/characters/nani_pakyaw/wardrobe.mjs'
-import * as buni from '../../assets-source/characters/buni_fouler/wardrobe.mjs'
-import * as nice from '../../assets-source/characters/nice_gondo/wardrobe.mjs'
-
+import { rosterSpecs } from './roster-specs.mjs'
 import { touches } from './contact.mjs'
 const [dir, output] = process.argv.slice(2)
-assert(dir, 'Pass the extracted Phase 14 handoff path')
+assert(dir, 'Pass the extracted roster handoff path')
 const roster = JSON.parse(await readFile(resolve(dir, 'reports/roster.json')))
 const vec = (...v) => new Vector3(...v)
 const mm = (x) => +(x * 1000).toFixed(4)
@@ -92,7 +89,8 @@ async function fighter(f, w) {
   })
   return { id: f.id, pose, scene, slots, arms, layer, w }
 }
-const actors = await Promise.all(roster.fighters.map((f, i) => fighter(f, [nani, buni, nice][i])))
+assert.deepEqual(roster.fighters.map((f) => f.id).sort(), Object.keys(rosterSpecs).sort())
+const actors = await Promise.all(roster.fighters.map((f) => fighter(f, rosterSpecs[f.id].wardrobe)))
 const map = (await load('maps/bulalord_breakdown_furnished.glb')).scene
 const spawns = map.children.filter((o) => o.name.startsWith('Spawn_'))
 const placements = map.children.filter((o) => o.userData.weapon)
@@ -613,12 +611,14 @@ for (const a of actors) {
     anchors.filter((r) => r.trialLowestMm < 0).length,
   )
 }
-assert.equal(results.length, 3)
+assert.equal(results.length, 4)
 for (const result of results.slice(1)) {
   for (const key of ['anchors', 'pickup', 'knockdown', 'hang', 'placedGrips'])
     assert.deepEqual(result[key], results[0][key], key)
 }
 for (const r of results) {
+  assert.equal(r.collisions.length, 14)
+  assert(r.collisions.every((c) => c.checked === 244 && c.hits === 0), r.id + ' trial weapon contact')
   assert(
     r.starts.every(
       (s) => s.envelopeHits.length === 0 && s.minimumPickupGapMm > 0 && Math.abs(s.minYmm) < 0.5,

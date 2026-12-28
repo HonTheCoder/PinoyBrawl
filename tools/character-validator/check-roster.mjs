@@ -6,11 +6,7 @@ import { resolve } from 'node:path'
 import { AnimationMixer, Box3, LoopOnce, Vector3, Matrix4 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import * as nani from '../../assets-source/characters/nani_pakyaw/wardrobe.mjs'
-import * as buni from '../../assets-source/characters/buni_fouler/wardrobe.mjs'
-import * as nice from '../../assets-source/characters/nice_gondo/wardrobe.mjs'
-import { colors as manila } from '../../assets-source/characters/nani_pakyaw/palette.mjs'
-import { colors as mango } from '../../assets-source/characters/buni_fouler/palette.mjs'
+import { rosterSpecs } from './roster-specs.mjs'
 import { checkRun } from './run-validation.mjs'
 
 assert(process.argv[2], 'Pass the handoff directory')
@@ -148,11 +144,7 @@ function movement(scene, slots, feet, clips) {
 
 const actors = [],
   fighters = []
-for (const [id, wardrobe, colors, count] of [
-  ['nani-pakyaw', nani, manila, 36],
-  ['buni-fouler', buni, mango, 39],
-  ['nice-gondo', nice, nice.palettes, 36],
-]) {
+for (const [id, { wardrobe, colors, clips: count, sets: expectedSets }] of Object.entries(rosterSpecs)) {
   const folder = 'assets/characters/' + id + '/'
   const mainFile = folder + id + '.glb',
     extraFile = folder + id.split('-')[0] + '-options.glb'
@@ -196,7 +188,7 @@ for (const [id, wardrobe, colors, count] of [
     const scene = clone(main.scene),
       extras = clone(options.scene)
     // SkeletonUtils shares geometry. Isolate mutable colors before the first dress call.
-    if (wardrobe !== nice)
+    if (id === 'nani-pakyaw' || id === 'buni-fouler')
       for (const root of [scene, extras])
         root.traverse((m) => {
           if (m.isSkinnedMesh) m.geometry = m.geometry.clone()
@@ -231,11 +223,13 @@ for (const [id, wardrobe, colors, count] of [
       minTriangles = Math.min(minTriangles, triangles)
       maxTriangles = Math.max(maxTriangles, triangles)
     }
-  assert.equal(sets.length, 128)
-  assert.equal(looks.size, 512)
+  assert.equal(sets.length, expectedSets)
+  assert.equal(Object.keys(colors).length, 4)
+  assert.equal(looks.size, expectedSets * 4)
   const examples = []
   if (process.argv.includes('--examples')) {
     const archive = {
+      bulalord: ['Bulalord/Bulalord-33'],
       'nani-pakyaw': ['Nani/Nani-Manila-36', 'Nani/Nani-Pacific-36'],
       'buni-fouler': ['Buni/Buni-Mango-39', 'Buni/Buni-Ube-39'],
       'nice-gondo': ['Nice/Nice-Gondo', 'Nice/Santan', 'Nice/Calamansi', 'Nice/Manila-Bay'],
@@ -280,16 +274,18 @@ for (const [id, wardrobe, colors, count] of [
     looks: looks.size,
     minTriangles,
     maxTriangles,
-    poseSamples: report.samples.reduce((n, r) => n + r.samples, 0),
+    poseSamples: report.samples.reduce((n, r) => n + (r.samples ?? r.frames), 0),
     gait,
   }
+  assert(Number.isInteger(stats.poseSamples) && stats.poseSamples > 0)
   fighters.push(stats)
   console.log(id, stats.available, stats.looks, stats.poseSamples, JSON.stringify(gait))
 }
 
 // Compare both copies of each fighter at matching phases of all shared clips.
 // This checks actual evaluated joint and socket transforms, not just filenames.
-assert.equal(allNames.size, 47)
+assert.equal(actors.length, 8)
+assert.equal(allNames.size, 48)
 const roleNames = [...lock.bones, ...lock.sockets].map((s) => s.name)
 let comparisons = 0
 for (const clip of common) {
@@ -340,6 +336,7 @@ for (const actor of actors) {
   actor.mixer.stopAllAction()
   actor.scene.updateMatrixWorld(true)
 }
+assert.equal(comparisons, 162624)
 const summary = {
   heightM: lock.heightM,
   up: lock.up,
