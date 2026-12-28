@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Nani Pakyaw · Pinoy Brawl</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./nani.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><b>PB</b> PINOY BRAWL</div>
+      <small>CHARACTER STUDIO <i>/</i> 11</small>
+      <a id="download" download="nani-pakyaw.glb" hidden>Default GLB <span>↓</span></a>
+    </header>
+    <main>
+      <div class="left">
+        <div id="stage" aria-label="3D boxer preview">
+          <div id="sun"></div>
+          <div class="title">
+            <small>01 &nbsp;/&nbsp; THE BOXER</small>
+            <h1>NANI<br /><em>PAKYAW</em></h1>
+          </div>
+          <div class="camera">
+            <button id="bones" aria-pressed="false">Rig</button
+            ><button id="resetview" aria-label="Reset camera" title="Reset camera">↺</button>
+          </div>
+          <div id="views">
+            <button data-angle="-.46">¾ view</button><button data-angle="0">Front</button
+            ><button data-angle="1.571">Side</button><button data-angle="3.142">Back</button>
+          </div>
+          <p id="status" role="status">Loading Nani…</p>
+        </div>
+        <div class="player">
+          <button id="play" aria-label="Pause" disabled>Ⅱ</button>
+          <div class="timeline">
+            <select id="clip" aria-label="Animation"></select>
+            <input type="range" min="0" max="1" step="any" value="0" id="time" aria-label="Clip position" />
+          </div>
+          <output id="clock"></output>
+          <select id="speed" aria-label="Playback speed">
+            <option value=".25">¼×</option>
+            <option value=".5">½×</option>
+            <option value="1" selected>1×</option>
+          </select>
+        </div>
+      </div>
+      <aside>
+        <div class="bar">
+          <h2>Ring kit</h2>
+          <button id="reset">Reset kit</button>
+        </div>
+        <div class="bar"><small>TEAM COLORS</small><strong id="team">Manila</strong></div>
+        <div id="colors"></div>
+        <section id="slots" aria-label="Wardrobe"></section>
+        <div class="foot">
+          <div>
+            <small>ON MODEL</small>
+            <div id="stats"></div>
+          </div>
+          <button id="save" title="Export the selected outfit and all 36 review clips to GLB" disabled>
+            Export look ↓
+          </button>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <span>Drag to rotate · Scroll to zoom</span
+      ><span>20 bones &nbsp; / &nbsp; 1.8 m &nbsp; / &nbsp; +Z forward</span>
+    </footer>
+    <script type="module" src="./nani.mjs"></script>
+  </body>
+</html>

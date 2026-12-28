@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pinoy Brawl · Contact review</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f4ee;color:#20203a;margin:0;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1050px;width:94%;margin:20px auto}header,nav,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;border-bottom:2px solid #232139;padding-bottom:12px}
+b{font:bold italic 22px 'Arial Black',sans-serif;letter-spacing:-1px}small{font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:12px}
+h1{margin:16px 0;font-size:clamp(25px,4vw,38px);letter-spacing:-.045em}button,select{border:1px solid #bebcc6;border-radius:7px;background:white;font:inherit;color:inherit;font-weight:600;padding:7px 14px;cursor:pointer}
+button:hover{border-color:#37289c}button[aria-pressed=true],#play{background:#26214b;color:white;border-color:#26214b}
+figure{background:#fff;margin:16px 0;border:1px solid #cdcbd6;border-radius:13px;overflow:hidden}section{display:grid;grid-template-columns:1fr 1fr}section div{padding:10px;background:#272443;color:white;text-align:center;font-weight:700}section div+div{background:#00665b}
+canvas{display:block;width:100%;height:clamp(220px,40vw,408px)}input{width:100%;accent-color:#29204d;cursor:pointer}
+footer{padding:12px 16px}#clock{margin-left:auto;font-variant-numeric:tabular-nums}#play{min-width:90px}
+aside{font-size:17px;font-weight:650}p{font-size:14px;color:#635d71;max-width:84ch} @media(max-width:550px){button,select{padding:6px 9px;font-size:14px}section{font-size:13px}#clock{font-size:13px}footer{padding:10px}}
+</style></head>
+<body><main>
+<header><b>PINOY BRAWL</b><small>14.1 &nbsp; / &nbsp; Three.js review</small></header>
+<h1>Foot contact &amp; wall clearance</h1><nav id="paths"></nav>
+<figure><section><div>Original playback</div><div>Visual adjustment</div></section><canvas></canvas>
+<footer><input type="range" min="0" step="1" id="bar" aria-label="Replay frame">
+<button id="play">Play</button><button id="peak">Peak error</button>
+<select id="speed" aria-label="Speed"><option value="0.125">⅛ speed</option><option value="0.25" selected>¼ speed</option><option value="0.5">½ speed</option><option value="1">1× speed</option></select>
+<output id="clock"></output></footer></figure>
+<aside id="message">Loading review…</aside>
+<p>Both views follow the same recorded controller positions and heading. The ring marks the planted shoe’s starting point. The red line marks the wall. Figures below the player refer to the full trace. Only the right preview adjusts the pose.</p>
+</main><script type="module" src="./study-view.mjs"></script></body></html>

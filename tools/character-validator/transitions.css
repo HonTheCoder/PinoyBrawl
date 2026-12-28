@@ -1,0 +1,111 @@
+main {
+  padding-top: 24px;
+}
+.bar,
+nav,
+footer,
+.values,
+.values div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.values {
+  gap: 0;
+}
+.values div {
+  width: 50%;
+  padding: 16px 4%;
+  font-size: 14px;
+  color: #51647a;
+}
+.values b {
+  display: block;
+  padding: 0;
+  border: none;
+  color: #b73a1b;
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+.values div + div {
+  border-left: 1px solid #dae1e7;
+}
+.values div + div b,
+.pane + .pane small {
+  color: #00736d;
+}
+#stage {
+  height: clamp(325px, 48vh, 570px);
+  position: relative;
+  display: flex;
+  background: radial-gradient(ellipse at center, #fffdf6, #e8eff4);
+}
+#stage canvas {
+  inset: 0;
+  pointer-events: none;
+}
+.pane {
+  width: 50%;
+  text-align: center;
+  padding-top: 16px;
+}
+.pane + .pane {
+  border-left: 1px solid #cedbe3;
+}
+.pane h2 {
+  font-size: 19px;
+}
+.controls {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #dae1e7;
+  border-radius: 0;
+}
+footer {
+  color: #51647a;
+  font-size: 13px;
+}
+#download {
+  display: inline-block;
+  background: #182942;
+  color: white;
+}
+#seek {
+  min-width: 35px;
+}
+@media (max-width: 780px) {
+  header div,
+  header {
+    gap: 4px;
+  }
+  header a {
+    font-size: 12px;
+  }
+  .bar,
+  footer {
+    align-items: start;
+    flex-direction: column;
+    margin: 8px 0 14px;
+  }
+  .values div {
+    align-items: start;
+    flex-direction: column;
+    padding: 9px 12px;
+  }
+  .values b {
+    font-size: 18px;
+  }
+  .pane h2 {
+    font-size: 15px;
+  }
+  #stage {
+    height: 300px;
+  }
+  .controls {
+    gap: 6px;
+  }
+  header {
+    padding: 14px 3vw;
+  }
+}

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Pinoy Brawl · Character Studio</title>
+    <link rel="stylesheet" href="./studio.css" />
+  </head>
+  <body>
+    <header>
+      <svg width="38" height="38" viewBox="-25 -25 50 50" aria-hidden="true">
+        <path
+          fill="#ff5c31"
+          d="M-4-24H4L3-14 14-20 20-14 14-3 24-4V4L14 3 20 14 14 20 3 14 4 24H-4L-3 14-14 20-20 14-14 3-24 4V-4L-14-3-20-14-14-20-3-14Z"
+        />
+        <path fill="#fff" d="M-7-9H4Q14-9 10 0Q9 5 1 5H-2L-3 10H-10ZM0-4-1 1H2Q6 1 5-4Z" />
+      </svg>
+      <strong>PINOY BRAWL</strong><span class="divider"></span><span class="title">Character Studio</span>
+      <a class="contact-link" href="./gait.html">Foot contact</a>
+      <div class="rig-tools">
+        <button id="bones" aria-pressed="false">Skeleton</button>
+        <select id="pose" aria-label="Animation or test pose">
+          <optgroup label="In-place loops">
+            <option value="Idle">Idle</option>
+            <option value="Walk">Walk</option>
+            <option value="Run" selected>Run</option>
+          </optgroup>
+          <optgroup label="Static poses">
+            <option value="rest">Rest pose</option>
+            <option value="guard">Boxing guard</option>
+            <option value="left">Left reach</option>
+            <option value="right">Right reach</option>
+            <option value="step">Knee bend</option>
+            <option value="block">High block</option>
+            <option value="flex">Deep flex</option>
+            <option value="wrist">Wrist turns</option>
+          </optgroup>
+        </select>
+      </div>
+      <button id="sheet" aria-pressed="false">
+        <svg viewBox="0 0 24 24">
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <path d="M9 5v14m6-14v14" /></svg
+        >Three views
+      </button>
+    </header>
+    <main>
+      <div id="stage"></div>
+      <section class="caption">
+        <small>04 &nbsp; / &nbsp; ANIMATION</small>
+        <h1>Base humanoid</h1>
+        <p id="metrics"></p>
+        <div id="key" hidden><span>Joints</span><span>Hand anchors</span></div>
+      </section>
+      <div class="modes" role="group" aria-label="Shading">
+        <button data-mode="color" aria-pressed="true">Color</button>
+        <button data-mode="clay" aria-pressed="false">Clay</button>
+        <button data-mode="wire" aria-pressed="false">Wire</button>
+        <button data-mode="weights" aria-pressed="false">Weights</button>
+      </div>
+      <div id="paint" hidden>
+        <select id="joint" aria-label="Bone pair to inspect">
+          <option value="Shoulder">Clavicles</option>
+          <option value="UpperArm">Upper arms</option>
+          <option value="Forearm" selected>Forearms</option>
+          <option value="Hand">Hands</option>
+          <option value="Thigh">Thighs</option>
+          <option value="Shin">Shins</option>
+          <option value="Foot">Feet</option>
+        </select>
+        <div class="ramp"><span>0%</span><i></i><span>100%</span></div>
+      </div>
+      <label id="blend" hidden
+        >Pose <input id="strength" type="range" min="0" max="100" value="100" /><output for="strength"
+          >100%</output
+        ></label
+      >
+      <div id="labels" hidden>
+        <span>01 &nbsp; FRONT</span><span>02 &nbsp; SIDE</span><span>03 &nbsp; BACK</span>
+      </div>
+      <section id="transport" aria-label="Loop playback">
+        <button id="play" aria-label="Pause" title="Pause">Ⅱ</button>
+        <div class="timeline">
+          <div><strong id="clip"></strong><output id="time" for="scrub"></output></div>
+          <input type="range" id="scrub" aria-label="Clip time" min="0" step="0.001" />
+        </div>
+        <select id="speed" aria-label="Playback speed">
+          <option value=".25">¼×</option>
+          <option value=".5">½×</option>
+          <option selected value="1">1×</option>
+          <option value="1.5">1.5×</option>
+        </select>
+      </section>
+      <nav aria-label="Camera">
+        <button data-view="angle" aria-pressed="true">¾ View</button>
+        <button data-view="front">Front</button>
+        <button data-view="side">Side</button>
+        <button data-view="back">Back</button>
+        <button id="spin" aria-pressed="false" title="Rotate model" aria-label="Rotate model">
+          <svg viewBox="0 0 24 24"><path d="M8 5c-9 2-8 13 4 13s14-10 5-13m0-3-3 3 3 3" /></svg>
+        </button>
+      </nav>
+      <footer>
+        <span id="hint">Drag to orbit · Scroll to zoom · Right-drag to pan</span><span id="scale"></span>
+      </footer>
+    </main>
+    <script type="module" src="./studio.mjs"></script>
+  </body>
+</html>

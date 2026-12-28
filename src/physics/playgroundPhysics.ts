@@ -9,8 +9,8 @@ const PROP = 0b100
 const groups = (membership: number, filter: number) => (membership << 16) | filter
 
 export const PLAYER_GROUPS = groups(PLAYER, WORLD | PROP)
-const WORLD_GROUPS = groups(WORLD, PLAYER | PROP)
-const PROP_GROUPS = groups(PROP, WORLD | PLAYER | PROP)
+export const WORLD_GROUPS = groups(WORLD, PLAYER | PROP)
+export const PROP_GROUPS = groups(PROP, WORLD | PLAYER | PROP)
 export const PROP_MOTION_QUERY_GROUPS = PROP_GROUPS
 export const CAMERA_GROUPS = groups(PLAYER, WORLD | PROP)
 export const GRAB_QUERY_GROUPS = groups(PLAYER, WORLD | PROP)
@@ -20,15 +20,19 @@ type Box = {
   position: readonly [x: number, y: number, z: number]
   size: readonly [width: number, height: number, depth: number]
   color: number
-  grip?: { label: string; kind: 'Wall' | 'Ledge' | 'Railing'; maxFeetY: number; standTop?: number }
+  grip?: { label: string; kind: 'Wall' | 'Ledge' | 'Railing'; maxFeetY: number; climbable?: boolean; standTop?: number }
 }
 
-export type GrabbableSurface = NonNullable<Box['grip']> & { collider: RAPIER.Collider }
+export type GrabbableSurface = NonNullable<Box['grip']> & {
+  collider: RAPIER.Collider
+  // A single structural mesh can contain several faces and different deck heights.
+  probeFaces?: boolean
+}
 
 export const FLOOR_SIZE = 40
 export const FIXED_BOXES: readonly Box[] = [
   { position: [0, 1.5, 8], size: [5, 3, 0.65], color: 0x506c78,
-    grip: { label: 'Practice wall', kind: 'Wall', maxFeetY: 0.95 } },
+    grip: { label: 'Practice wall', kind: 'Wall', maxFeetY: 2.32, climbable: true } },
   { position: [0, 1.5, 20], size: [40, 3, 0.5], color: 0x506c78 },
   { position: [0, 1.5, -20], size: [40, 3, 0.5], color: 0x506c78 },
   { position: [20, 1.5, 0], size: [0.5, 3, 40], color: 0x506c78 },
@@ -43,6 +47,8 @@ export const FIXED_BOXES: readonly Box[] = [
   { position: [-5.98, 0.855, 5], size: [0.16, 1.71, 0.18], color: 0x506c78 },
   { position: [9.5, 0.775, 8], size: [2.6, 1.55, 2.8], color: 0x587b75,
     grip: { label: 'Step-up platform', kind: 'Ledge', maxFeetY: 0.78, standTop: 1.55 } },
+  { position: [13, 1.7, 8], size: [3, 3.4, 2.8], color: 0x506c78,
+    grip: { label: 'Climbing block', kind: 'Wall', maxFeetY: 2.72, climbable: true, standTop: 3.4 } },
 ]
 
 type PropBox = Box & { label: string; mass?: number; carryable?: boolean }
@@ -75,9 +81,14 @@ function boxCollider([width, height, depth]: Box['size']) {
   return RAPIER.ColliderDesc.cuboid(width / 2, height / 2, depth / 2)
 }
 
-export function createPhysics() {
+export function createWorld() {
   const world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 })
   world.timestep = STEP_SECONDS
+  return world
+}
+
+export function createPhysics() {
+  const world = createWorld()
   world.createCollider(
     boxCollider([FLOOR_SIZE, 0.5, FLOOR_SIZE]).setTranslation(0, -0.25, 0)
       .setCollisionGroups(WORLD_GROUPS).setFriction(0.85),
@@ -87,7 +98,10 @@ export function createPhysics() {
     const collider = world.createCollider(
       boxCollider(size).setTranslation(...position).setCollisionGroups(WORLD_GROUPS),
     )
-    if (grip) surfaces.push({ ...grip, collider })
+    surfaces.push(grip ? { ...grip, collider } : {
+      label: 'Fixed structure', kind: 'Wall', climbable: true, collider,
+      maxFeetY: position[1] + size[1] / 2 - 0.68,
+    })
   }
   const props: GrabbableProp[] = PROP_BOXES.map(({ position, size, label, mass, carryable = true }) => {
     const body = world.createRigidBody(

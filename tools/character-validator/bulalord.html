@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pinoy Brawl • Bulalord</title>
+    <link rel="icon" href="data:," />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #101b23;
+        color: #fff4dc;
+        font:
+          16px system-ui,
+          sans-serif;
+        display: grid;
+        min-height: 100dvh;
+        place-items: center;
+      }
+      main {
+        width: min(1220px, 96vw);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 328px;
+        gap: 0;
+        background: #192a33;
+        border: 1px solid #35444a;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 24px 75px #0005;
+      }
+      section {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        height: clamp(605px, 83vh, 950px);
+        background: linear-gradient(#d84d25, #f78733 61%, #ffd06a);
+      }
+      section:before {
+        content: '';
+        position: absolute;
+        inset: -50%;
+        background: repeating-conic-gradient(from -9deg at 50% 50%, #ffde651f 0 9deg, transparent 9deg 18deg);
+        z-index: -2;
+      }
+      section:after {
+        position: absolute;
+        inset: 0;
+        content: '';
+        background: radial-gradient(circle at 50% 48%, #ffdf86 0 43%, #ffdc7044 43.2% 44%, transparent 44.3%);
+        z-index: -1;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+        touch-action: none;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      header,
+      footer {
+        position: absolute;
+        left: 20px;
+        right: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      header {
+        top: 18px;
+        font-weight: 950;
+        letter-spacing: 0.09em;
+        pointer-events: none;
+        color: #fff7df;
+        font-size: 14px;
+        text-shadow: 0 1px 2px #97320b;
+      }
+      header b {
+        background: #192a33;
+        padding: 7px 12px;
+        transform: skewX(-8deg);
+        font-style: italic;
+      }
+      footer {
+        bottom: 16px;
+        justify-content: center;
+        gap: 4px;
+      }
+      aside {
+        padding: 20px 25px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 16px;
+      }
+      h1 {
+        font:
+          1000 italic 46px/0.98 'Arial Black',
+          sans-serif;
+        letter-spacing: -0.055em;
+        margin: 7px 0 9px;
+      }
+      p {
+        margin: 0;
+        color: #c2d1cf;
+        line-height: 1.5;
+        font-size: 14px;
+      }
+      small,
+      label {
+        display: block;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        color: #ffc957;
+      }
+      label {
+        color: #b5c8c9;
+        margin-bottom: 8px;
+      }
+      button,
+      select {
+        border: 1px solid #526269;
+        background: #233941;
+        color: #fff3df;
+        cursor: pointer;
+        border-radius: 9px;
+        font: bold 14px system-ui;
+        padding: 10px 11px;
+        transition: background 0.14s;
+      }
+      button:hover,
+      select:hover {
+        background: #39535a;
+      }
+      button[aria-pressed='true'],
+      #react {
+        background: #ffcc58;
+        border-color: #ffd752;
+        color: #192a33;
+      }
+      #react {
+        padding: 13px;
+        font-size: 16px;
+        font-weight: 900;
+        box-shadow: 0 4px #c87c20;
+      }
+      #react:hover {
+        background: #ffdf90;
+      }
+      .row {
+        display: flex;
+        gap: 6px;
+      }
+      .row > * {
+        flex: 1;
+        min-width: 0;
+      }
+      select {
+        width: 100%;
+        margin-bottom: 8px;
+      }
+      footer button {
+        background: #162933ee;
+        font-size: 12px;
+        padding: 7px 14px;
+      }
+      @media (max-width: 800px) {
+        main {
+          grid-template-columns: 1fr;
+          width: 100%;
+          border: none;
+          border-radius: 0;
+        }
+        section {
+          height: 60dvh;
+          min-height: 375px;
+        }
+        aside {
+          gap: 18px;
+          padding: 23px;
+        }
+        header {
+          top: 12px;
+          font-size: 11px;
+        }
+        h1 {
+          font-size: 38px;
+        }
+        footer {
+          bottom: 9px;
+        }
+        footer button {
+          padding: 6px 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <header><b>PINOY BRAWL</b><span>04 &nbsp; / &nbsp; KANTO</span></header>
+        <canvas aria-label="Drag to turn Bulalord"></canvas>
+        <footer>
+          <button data-view="0">Front</button><button data-view="90">Side</button
+          ><button data-view="180">Back</button><button data-view="-25">¾ View</button>
+        </footer>
+      </section>
+      <aside>
+        <div>
+          <small>Fighter 04 &nbsp; / &nbsp; Character study</small>
+          <h1>BULALORD</h1>
+          <p>Bulalo ang order. Cup noodles ang dumating.</p>
+        </div>
+        <button id="react">Bakit cup noodles?! &nbsp; ▶</button>
+        <div>
+          <label for="motion">Animation · 33 clips</label
+          ><select id="motion"></select>
+          <div class="row">
+            <button id="play">Pause</button><button id="spin" aria-pressed="false">Spin</button>
+          </div>
+        </div>
+        <div>
+          <label>Outfit</label>
+          <div class="row" id="top"><button>Bare</button><button>Jersey</button></div>
+        </div>
+        <div>
+          <label>Footwear</label>
+          <div class="row" id="feet"><button>Tsinelas</button><button>High-tops</button></div>
+        </div>
+        <div>
+          <label for="palette">Color</label
+          ><select id="palette"></select>
+        </div>
+        <p>Drag to rotate the fighter. All clips play in place. The signature reaction is visual only.</p>
+      </aside>
+    </main>
+    <script type="module" src="./bulalord.mjs"></script>
+  </body>
+</html>

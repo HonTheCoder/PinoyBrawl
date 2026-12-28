@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Transition review · Pinoy Brawl</title>
+    <link rel="stylesheet" href="./gait.css" />
+    <link rel="stylesheet" href="./transitions.css" />
+  </head>
+  <body>
+    <header>
+      <div><strong>PINOY BRAWL</strong><span>Character Studio</span></div>
+      <div><a href="./integration.html">Controller replay</a><a href="./handoff.html">GLB</a></div>
+    </header>
+    <main>
+      <small>07.1 &nbsp; / &nbsp; MOTION REVIEW</small>
+      <div class="bar">
+        <h1>Transition review</h1>
+        <nav>
+          <select id="pair" aria-label="Transition"></select
+          ><select id="side" aria-label="Support foot">
+            <option value="left">Left plant</option>
+            <option value="right">Right plant</option>
+          </select>
+        </nav>
+      </div>
+      <p id="status" role="status">Checking the animation files…</p>
+      <article>
+        <div id="stage">
+          <div class="pane">
+            <small>BEFORE</small>
+            <h2>Linear blend</h2>
+          </div>
+          <div class="pane">
+            <small>AFTER</small>
+            <h2>Authored clip</h2>
+          </div>
+        </div>
+        <div class="values">
+          <div>
+            <span>Peak drift <b id="beforeSlip"></b></span><span>Floor depth <b id="beforeDepth"></b></span>
+          </div>
+          <div>
+            <span>Peak drift <b id="afterSlip"></b></span><span>Floor depth <b id="afterDepth"></b></span>
+          </div>
+        </div>
+        <div class="controls">
+          <button id="play" disabled>Play</button
+          ><input
+            id="seek"
+            type="range"
+            aria-label="Transition progress"
+            min="0"
+            max="1000"
+            value="500"
+          /><output id="percent"></output>
+          <select id="rate" aria-label="Speed">
+            <option value=".0625">1/16×</option>
+            <option value=".125" selected>⅛×</option>
+            <option value=".5">½×</option>
+            <option value="1">1×</option>
+          </select>
+        </div>
+      </article>
+      <p class="note">
+        The teal line marks the support shoe’s starting position. The orange dot follows its sole center.
+        Drift uses the worst of 21 points on the support sole. Floor depth uses both soles. Both figures cover
+        the whole transition.
+      </p>
+      <footer>
+        <a id="download" download="transitions.glb">Download 12 transition clips</a
+        ><span>Animation-only GLB · Requires the Phase 6 fighter</span>
+      </footer>
+    </main>
+    <script type="module" src="./transitions.mjs"></script>
+  </body>
+</html>

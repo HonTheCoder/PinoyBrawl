@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Controller replay · Pinoy Brawl</title>
+    <link rel="stylesheet" href="./gait.css" />
+    <link rel="stylesheet" href="./integration.css" />
+  </head>
+  <body>
+    <header>
+      <div><strong>PINOY BRAWL</strong><span>Character Studio</span></div>
+      <div><a href="./transitions.html">Transitions</a><a href="./gait.html">Foot contact</a></div>
+    </header>
+    <main>
+      <small>07.1 &nbsp; / &nbsp; INTEGRATION REVIEW</small>
+      <h1>Controller replay</h1>
+      <p id="status" role="status">Checking the packed GLB…</p>
+      <nav id="cases" aria-label="Recorded paths"></nav>
+      <div class="work">
+        <article>
+          <div id="stage" aria-label="Three.js replay of the selected controller path">
+            <div class="hud">
+              <span id="state"></span><button id="bones" aria-pressed="false">Skeleton</button
+              ><button id="reset">Reset view</button>
+            </div>
+            <div class="legend">
+              <i></i><span id="legendStart">Touchdown</span><i></i><span id="legendEnd">Current point</span>
+            </div>
+          </div>
+          <div class="controls">
+            <button id="play" disabled>Play</button>
+            <input id="time" type="range" min="0" value="0" step="any" aria-label="Playback time" />
+            <output id="seconds"></output>
+            <select id="speed" aria-label="Replay speed">
+              <option value="0.125">⅛×</option>
+              <option value="0.25">¼×</option>
+              <option value="0.5">½×</option>
+              <option value="1" selected>1×</option>
+            </select>
+          </div>
+        </article>
+        <article class="results">
+          <label for="clock">Run playback</label>
+          <select id="clock">
+            <option value="study">Authored path study</option>
+            <option value="distance">Match ground travel</option>
+            <option value="elapsed">Fixed at 1×</option>
+          </select>
+          <hr />
+          <small>PEAK SHOE DRIFT</small>
+          <div id="mm"></div>
+          <div id="when"></div>
+          <div class="actions">
+            <button id="peak">Show peak</button><button id="slow">Slow replay</button>
+          </div>
+          <dl>
+            <div>
+              <dt>Ground speed</dt>
+              <dd id="velocity"></dd>
+            </div>
+            <div>
+              <dt>Hand spacing</dt>
+              <dd id="hands"></dd>
+            </div>
+            <div>
+              <dt>Sole below floor</dt>
+              <dd id="depth"></dd>
+            </div>
+          </dl>
+          <button id="wall" hidden>Inspect wall stop</button>
+          <p id="finding"></p>
+        </article>
+      </div>
+      <p class="note">
+        Switch playback to compare the same instant. Slow replay follows the selected plant or the peak if no
+        foot is planted. Drag to orbit and scroll to zoom. The markers track the point on the shoe with the
+        largest horizontal displacement during a complete Run plant. Partial contacts and fades are excluded
+        from peak drift.
+      </p>
+      <details open>
+        <summary>Original linear blend checks</summary>
+        <p>
+          Maximum sole depth below the floor in linear blends. Compare a sweep of start times with a test that
+          centers the same planted foot in both clips. Idle keeps both feet planted.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Transition</th>
+              <th>Blend</th>
+              <th>Phase sweep</th>
+              <th>Aligned midpoint</th>
+            </tr>
+          </thead>
+          <tbody id="fades"></tbody>
+        </table>
+      </details>
+      <details>
+        <summary>Hand anchor checks</summary>
+        <p id="grips"></p>
+        <p id="spans"></p>
+      </details>
+    </main>
+    <script type="module" src="./integration.mjs"></script>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "pinoy-brawl-visual-contact-review",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit --strict --noUnusedLocals --noUnusedParameters --erasableSyntaxOnly --module esnext --moduleResolution bundler --allowImportingTsExtensions --target es2023 --skipLibCheck visual-contacts.ts example.ts",
+    "verify": "node --experimental-strip-types verify.mjs"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "typescript": "7.1.2"
+  }
+}

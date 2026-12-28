@@ -8,8 +8,8 @@ import type { GrabbableSurface } from '../physics/playgroundPhysics.ts'
 
 export const LEDGE_TUNING = {
   lipBand: 0.40,
-  maxRise: 1.62,
-  aimThreshold: -0.28,
+  maxRise: 1.75,
+  reelThreshold: -0.28,
   forwardThreshold: 0.45,
   deckInset: 0.54,
   liftClearance: 0.065,
@@ -38,10 +38,16 @@ export class LedgeStep {
   private blockedTime = 0
   private retryTime = 0
   private routeSpeed = 0
+  private startY = 0
+  private crossingDistance = 0
+  // Drive the kneel and step-over by distance along the checked route.
+  // A blocked capsule must not finish its climb animation ahead of the body.
+  progress = 0
 
   get blocked() { return this.retryTime > 0 }
+  get standingDeck() { return this.phase === 'Standing' ? this.deck : null }
 
-  move(input: PlayerInput, yaw: number, elevation: number, feet: Vector3Like,
+  move(input: PlayerInput, yaw: number, reelIntent: number, feet: Vector3Like,
     left: SurfaceTarget | null, right: SurfaceTarget | null, checkPath?: CheckLedgePath) {
     const dt = STEP_SECONDS
     this.direction.set(
@@ -52,7 +58,7 @@ export class LedgeStep {
     this.retryTime = this.direction.lengthSq() < 0.01 ? 0 : Math.max(0, this.retryTime - dt)
     if (this.deck && left?.surface !== this.deck && right?.surface !== this.deck) this.clear()
     if (!this.phase && !this.blocked && checkPath && left && right && left.surface === right.surface) {
-      this.begin(left, right, feet, elevation, checkPath)
+      this.begin(left, right, feet, reelIntent, checkPath)
     }
     if (!this.phase) return null
 
@@ -70,7 +76,11 @@ export class LedgeStep {
       this.routeSpeed = 0
     }
     this.delta.copy(this.phase === 'Rising' ? this.raised : this.landing).sub(feet)
+    this.progress = this.phase === 'Rising'
+      ? 0.5 * Math.max(0, (feet.y - this.startY) / (this.raised.y - this.startY))
+      : 1 - 0.5 * Math.min(1, Math.hypot(this.delta.x, this.delta.z) / this.crossingDistance)
     if (this.phase === 'Crossing' && this.delta.lengthSq() < LEDGE_TUNING.tolerance ** 2) {
+      this.progress = 1
       this.phase = 'Standing'
       return this.delta.set(0, -LEDGE_TUNING.settleSpeed * dt, 0)
     }
@@ -90,6 +100,7 @@ export class LedgeStep {
   }
 
   clear() {
+    this.progress = 0
     this.phase = null
     this.deck = null
     this.blockedTime = 0
@@ -97,11 +108,12 @@ export class LedgeStep {
     this.routeSpeed = 0
   }
 
-  private begin(left: SurfaceTarget, right: SurfaceTarget, feet: Vector3Like, elevation: number, checkPath: CheckLedgePath) {
+  private begin(left: SurfaceTarget, right: SurfaceTarget, feet: Vector3Like, reelIntent: number, checkPath: CheckLedgePath) {
     const deck = left.surface
-    const top = deck.standTop
+    const top = left.standTop ?? deck.standTop
+    if (deck.probeFaces && (right.standTop === undefined || top === undefined || Math.abs(top - right.standTop) > 0.04)) return
     if (top === undefined || top <= feet.y || top - feet.y > LEDGE_TUNING.maxRise
-      || elevation > LEDGE_TUNING.aimThreshold
+      || reelIntent > LEDGE_TUNING.reelThreshold
       || Math.min(left.point.y, right.point.y) < top - LEDGE_TUNING.lipBand
       || Math.abs(left.normal.y) > 0.25 || left.normal.dot(right.normal) < 0.9
       || this.direction.dot(left.normal) > -LEDGE_TUNING.forwardThreshold) return
@@ -114,6 +126,8 @@ export class LedgeStep {
       this.retryTime = LEDGE_TUNING.retrySeconds
       return
     }
+    this.startY = feet.y
+    this.crossingDistance = Math.max(LEDGE_TUNING.tolerance, this.raised.distanceTo(this.landing))
     this.deck = deck
     this.previous.copy(feet)
     this.blockedTime = 0

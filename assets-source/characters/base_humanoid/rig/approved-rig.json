@@ -1,0 +1,455 @@
+{
+  "approval": "Gameplay developer approved as-is, confirmed by character team in Phase 7.2",
+  "baseline": "0c1101f",
+  "sha256": "57c118eaf1d3010c265d0e30259d1110ccdf99a5c556e1fd7959700a9b086d13",
+  "heightM": 1.8,
+  "metersPerUnit": 1,
+  "up": "+Y",
+  "forward": "+Z",
+  "left": "+X",
+  "mount": "Whole imported scene, centered at the soles",
+  "bones": [
+    {
+      "name": "draft_root",
+      "parent": "DraftFacing",
+      "xyz": [
+        0,
+        0,
+        0
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_pelvis",
+      "parent": "draft_root",
+      "xyz": [
+        0,
+        0.5667752419521433,
+        0
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_spine",
+      "parent": "draft_pelvis",
+      "xyz": [
+        0,
+        0.17882736082283146,
+        0
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_chest",
+      "parent": "draft_spine",
+      "xyz": [
+        0,
+        0.17785016212981053,
+        0
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_neck",
+      "parent": "draft_chest",
+      "xyz": [
+        0,
+        0.13289902225084738,
+        0
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_head",
+      "parent": "draft_neck",
+      "xyz": [
+        0,
+        0.10651465753928213,
+        0.00977198693020937
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_leftShoulder",
+      "parent": "draft_chest",
+      "xyz": [
+        0.10456026015324024,
+        0.06938110720448654,
+        0
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_leftUpperArm",
+      "parent": "draft_leftShoulder",
+      "xyz": [
+        0.17394136735772672,
+        -0.012703583009272323,
+        0
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_leftForearm",
+      "parent": "draft_leftUpperArm",
+      "xyz": [
+        0.13583061832991028,
+        -0.1866449503669988,
+        -0.011726384316251243
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_leftHand",
+      "parent": "draft_leftForearm",
+      "xyz": [
+        0.11335504839042865,
+        -0.20423452684137589,
+        0.047882735958025904
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_leftThigh",
+      "parent": "draft_pelvis",
+      "xyz": [
+        0.13583061832991022,
+        -0.018566775167397687,
+        0
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_leftShin",
+      "parent": "draft_leftThigh",
+      "xyz": [
+        0.015635179088334977,
+        -0.19641693729720838,
+        0.01563517908833499
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_leftFoot",
+      "parent": "draft_leftShin",
+      "xyz": [
+        0,
+        -0.20521172553439676,
+        -0.024429967325523425
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_rightShoulder",
+      "parent": "draft_chest",
+      "xyz": [
+        -0.10456026015324024,
+        0.06938110720448654,
+        0
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_rightUpperArm",
+      "parent": "draft_rightShoulder",
+      "xyz": [
+        -0.17394136735772672,
+        -0.012703583009272323,
+        0
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_rightForearm",
+      "parent": "draft_rightUpperArm",
+      "xyz": [
+        -0.13583061832991028,
+        -0.1866449503669988,
+        -0.011726384316251243
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_rightHand",
+      "parent": "draft_rightForearm",
+      "xyz": [
+        -0.11335504839042865,
+        -0.20423452684137589,
+        0.047882735958025904
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_rightThigh",
+      "parent": "draft_pelvis",
+      "xyz": [
+        -0.13583061832991022,
+        -0.018566775167397687,
+        0
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_rightShin",
+      "parent": "draft_rightThigh",
+      "xyz": [
+        -0.015635179088334977,
+        -0.19641693729720838,
+        0.01563517908833499
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "draft_rightFoot",
+      "parent": "draft_rightShin",
+      "xyz": [
+        0,
+        -0.20521172553439676,
+        -0.024429967325523425
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "sockets": [
+    {
+      "name": "LeftHandAnchor",
+      "parent": "draft_leftHand",
+      "xyz": [
+        0.05863192158125621,
+        -0.10065146538115649,
+        0.027361563404586235
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "RightHandAnchor",
+      "parent": "draft_rightHand",
+      "xyz": [
+        -0.05863192158125621,
+        -0.10065146538115649,
+        0.027361563404586235
+      ],
+      "xyzw": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  ]
+}

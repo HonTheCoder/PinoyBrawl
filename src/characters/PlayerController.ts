@@ -2,10 +2,12 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { MathUtils, Vector3 } from 'three'
 import type { Vector3Like } from 'three'
 import { GRAVITY, PLAYER_GROUPS, STEP_SECONDS } from '../physics/playgroundPhysics.ts'
-import type { GrabbableSurface } from '../physics/playgroundPhysics.ts'
+import type { GrabbableProp, GrabbableSurface } from '../physics/playgroundPhysics.ts'
 import type { PlayerInput } from '../input/PlaygroundInput.ts'
 import type { SurfaceTarget } from '../interactions/PropTargeting.ts'
+import { WIND, windVelocityDelta } from '../physics/Windstorm.ts'
 import { HANG_TUNING, SurfaceHang } from './SurfaceHang.ts'
+import { HybridRagdoll, HYBRID_TUNING } from './HybridRagdoll.ts'
 
 export const WALK_SPEED = 3.8
 export const SPRINT_SPEED = 5.8
@@ -21,20 +23,56 @@ const GROUND_SNAP = 0.14
 const AIM_TURN_RATE = 5
 const ANCHOR_TURN_RATE = 2.8
 const ROTATION = { x: 0, y: 0, z: 0, w: 1 }
+const NO_REACTION = { x: 0, y: 0, z: 0 }
+const RECOVERY_DIRECTIONS = Array.from({ length: 8 }, (_, index) => new Vector3(
+  Math.cos(index * Math.PI / 4), 0, Math.sin(index * Math.PI / 4),
+))
 
-export type ManualFacing = { active: boolean; pairedMass: number; carrying?: boolean }
+export type ManualFacing = { active: boolean; pairedMass: number; carrying?: boolean; bearing?: number }
+type Spawn = Vector3Like & { heading: number }
 
 function moveToward(current: number, target: number, limit: number) {
   return current + Math.max(-limit, Math.min(limit, target - current))
 }
 
+// The body owner comes from the actual handoff. A checked ledge transfer
+// uses the capsule even in an otherwise articulated climb.
+export type CharacterState = 'GROUNDED_ACTIVE' | 'AIRBORNE_ACTIVE' | 'REACHING' | 'ANCHORED_HANG'
+  | 'ACTIVE_CLIMB' | 'STUMBLE' | 'FULL_RAGDOLL' | 'RECOVERY'
+
 export class PlayerController {
+  private reaching = false
+  private reeling = false
+
+  get state(): CharacterState {
+    const mode = this.hybrid?.mode
+    if (mode === 'Knockdown') return 'FULL_RAGDOLL'
+    if (mode === 'Recovering') return 'RECOVERY'
+    if (mode === 'Falling') return this.hybrid?.landed ? 'STUMBLE' : 'AIRBORNE_ACTIVE'
+    if (this.hang.ledgePhase || (this.supportHands && this.reeling)) return 'ACTIVE_CLIMB'
+    if (this.supportHands) return 'ANCHORED_HANG'
+    if (this.reaching || mode === 'Hanging') return 'REACHING'
+    return this.grounded ? 'GROUNDED_ACTIVE' : 'AIRBORNE_ACTIVE'
+  }
+
+  get acceptsGrips() {
+    if (this.hybrid?.mode === 'Falling') return false
+    const state = this.state
+    return state !== 'FULL_RAGDOLL' && state !== 'STUMBLE' && state !== 'RECOVERY'
+  }
+
   private readonly body: RAPIER.RigidBody
   private readonly collider: RAPIER.Collider
   private readonly character: RAPIER.KinematicCharacterController
   private readonly world: RAPIER.World
+  private readonly spawn: Spawn
+  private readonly reactionImpulse = new Vector3()
+  private readonly windVelocity = new Vector3()
+  private readonly windImpulse = new Vector3()
+  private liftedByWind = false
   private readonly probeStart = new Vector3()
   private readonly probeDirection = new Vector3()
+  private readonly recoveryRay = new RAPIER.Ray(new Vector3(), new Vector3())
   private readonly downRay = new RAPIER.Ray(new Vector3(), { x: 0, y: -1, z: 0 })
   private readonly desired = { x: 0, y: 0, z: 0 }
   private readonly next = { x: 0, y: 0, z: 0 }
@@ -43,7 +81,26 @@ export class PlayerController {
   private verticalSpeed = 0
   private jumpBuffer = 0
   private assistsWithPropPush = true
+  private physicalHang = false
+  private readonly hangEntryVelocity = new Vector3()
+  readonly hybrid: HybridRagdoll | null
+  private readonly physicalPose = { left: new Vector3(), right: new Vector3(), eye: new Vector3(), reach: HYBRID_TUNING.reach, locked: 0 }
+  private readonly recoveryFeet = new Vector3()
+  private readonly recoveryProbe = new Vector3()
+  private readonly recoveryDestination = new Vector3()
+  private recoveryProbeTime = -Infinity
+  private recoveryHasDestination = false
+  private recoveringBesideEdge = false
+  private readonly impacts = new Map<number, Vector3>()
+  private readonly impact = new Vector3()
   readonly hang = new SurfaceHang()
+  readonly hangAcceleration = new Vector3()
+  // Actual motion after contacts and travel limits, sampled at 60 Hz.
+  readonly resolvedVelocity = new Vector3()
+  readonly resolvedAcceleration = new Vector3()
+  private readonly priorVelocity = new Vector3()
+  landing = 0
+  private trackedGround = false
 
   readonly position = { x: 0, y: SPAWN_Y, z: 0 }
   readonly previousPosition = { ...this.position }
@@ -58,44 +115,85 @@ export class PlayerController {
   bodyVerticalVelocity = 0
   collisionBlocked = false
 
-  constructor(world: RAPIER.World) {
+  get isPhysicalHanging() { return this.physicalHang || this.hybrid?.mode === 'Hanging' }
+  get supportHands() {
+    if (this.hybrid?.mode) return this.hybrid.mode === 'Hanging' ? this.hybrid.supportHands : 0
+    return this.physicalHang ? this.hang.supportHands : 0
+  }
+  get recoveryPosition() { return this.hybrid?.mode === 'Recovering' ? this.recoveryFeet : null }
+  get gripPose() {
+    if (this.hybrid?.mode !== 'Hanging') return null
+    this.hybrid.shoulder(1, this.physicalPose.left)
+    this.hybrid.shoulder(-1, this.physicalPose.right)
+    this.hybrid.eye(this.physicalPose.eye)
+    const [left, right] = this.hybrid.grips
+    this.physicalPose.locked = Number(left) | (Number(right) << 1)
+    return this.physicalPose
+  }
+
+  constructor(world: RAPIER.World, enableHybrid = false, spawn: Spawn = { x: 0, y: SPAWN_Y, z: 0, heading: 0 }) {
     this.world = world
+    this.spawn = spawn
+    this.position.x = spawn.x
+    this.position.y = spawn.y
+    this.position.z = spawn.z
+    Object.assign(this.previousPosition, this.position)
+    this.heading = this.previousHeading = spawn.heading
     this.body = world.createRigidBody(
-      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, CENTER_ABOVE_FEET + this.position.y, 0),
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, CENTER_ABOVE_FEET + spawn.y, spawn.z)
+        .lockRotations().setCcdEnabled(true),
     )
     this.collider = world.createCollider(
-      RAPIER.ColliderDesc.capsule(HALF_SEGMENT, RADIUS).setCollisionGroups(PLAYER_GROUPS),
+      RAPIER.ColliderDesc.capsule(HALF_SEGMENT, RADIUS).setCollisionGroups(PLAYER_GROUPS).setMass(HANG_TUNING.mass),
       this.body,
     )
     this.character = world.createCharacterController(SKIN)
     this.character.enableSnapToGround(GROUND_SNAP)
     this.character.setApplyImpulsesToDynamicBodies(true)
     this.character.setCharacterMass(HANG_TUNING.mass)
+    this.hybrid = enableHybrid ? new HybridRagdoll(world) : null
   }
 
-  move(input: PlayerInput, cameraYaw: number, grabReaction: RAPIER.Vector,
+  move(input: PlayerInput, cameraYaw: number, grabReaction: RAPIER.Vector = NO_REACTION,
     leftAnchor: SurfaceTarget | null = null, rightAnchor: SurfaceTarget | null = null,
-    aimElevation = 0, limitTravel?: (movement: RAPIER.Vector) => void, facing?: ManualFacing) {
+    reelIntent = 0, limitTravel?: (movement: RAPIER.Vector) => void, facing?: ManualFacing,
+    reach: readonly [Vector3Like | null, Vector3Like | null] = [null, null], wind?: Vector3Like) {
+    this.reaching = !!(facing?.active || facing?.carrying || reach[0] || reach[1])
+    this.reeling = Math.abs(reelIntent) > HANG_TUNING.directionThreshold
     this.previousHeading = this.heading
-    this.usePropPush(!leftAnchor && !rightAnchor && !facing?.carrying)
+    this.usePropPush(!leftAnchor && !rightAnchor && !facing?.carrying && facing?.bearing === undefined)
+    this.reactionImpulse.copy(grabReaction).multiplyScalar(STEP_SECONDS)
+    if (this.hybrid && (this.hybrid.mode || (leftAnchor || rightAnchor) && !this.hang.ledgePhase)) {
+      if (this.moveHybrid(this.hybrid, input, cameraYaw, reelIntent, leftAnchor, rightAnchor, reach)) {
+        this.applyDynamicWind(wind)
+        return
+      }
+    }
     if (leftAnchor || rightAnchor) {
       if (!this.hang.count) {
         this.character.disableSnapToGround()
       }
       this.faceAnchors(leftAnchor, rightAnchor)
-      const desired = this.hang.move(input, cameraYaw, aimElevation, this, leftAnchor, rightAnchor, this.checkLedgePath)
-      const applied = this.moveCapsule(desired)
-      this.hang.accept(applied)
-      const touchingGround = applied.y <= 0 && this.character.computedGrounded()
-      const transferring = this.hang.ledgePhase === 'Rising' || this.hang.ledgePhase === 'Crossing'
-      this.grounded = touchingGround && !transferring
-      this.support = this.grounded ? this.hang.ledgePhase === 'Standing' ? 'On ledge' : 'Braced' : 'Suspended'
+      const desired = this.hang.move(input, cameraYaw, reelIntent, this, leftAnchor, rightAnchor, this.checkLedgePath)
+      this.useHangingBody(!desired)
+      if (desired) {
+        const applied = this.moveCapsule(desired)
+        this.hang.accept(applied)
+        const deck = this.hang.standingDeck
+        this.grounded = Boolean(deck && this.deckBelow(this.position, deck, 0.06, applied))
+        this.support = this.grounded ? 'On ledge' : 'Suspended'
+      } else {
+        this.hang.applyPhysical(this.body, this, input, cameraYaw)
+        if (this.reactionImpulse.lengthSq()) this.body.applyImpulse(this.reactionImpulse, true)
+      }
       this.sprinting = false
       this.accelerationX = 0
       this.accelerationZ = 0
+      this.applyDynamicWind(wind)
       return
     }
     if (this.hang.count) {
+      this.useHangingBody(false)
       this.velocityX = this.hang.velocity.x
       this.velocityZ = this.hang.velocity.z
       this.verticalSpeed = this.hang.velocity.y
@@ -108,7 +206,7 @@ export class PlayerController {
     const sin = Math.sin(cameraYaw)
     const cos = Math.cos(cameraYaw)
     const moving = input.forward !== 0 || input.right !== 0
-    this.sprinting = input.sprint && moving
+    this.sprinting = this.grounded && input.sprint && moving
     const targetSpeed = this.sprinting ? SPRINT_SPEED : WALK_SPEED
     const targetX = (input.forward * sin - input.right * cos) * targetSpeed / magnitude
     const targetZ = (input.forward * cos + input.right * sin) * targetSpeed / magnitude
@@ -128,25 +226,279 @@ export class PlayerController {
       this.verticalSpeed = JUMP_SPEED
       this.jumpBuffer = 0
     } else {
-      this.verticalSpeed += GRAVITY * dt
+      // Reaction is capped below body weight, so a loose prop cannot sustain flight.
+      this.verticalSpeed += (GRAVITY + grabReaction.y / HANG_TUNING.mass) * dt
     }
 
-    this.desired.x = (this.velocityX + grabReaction.x * GRAB_REACTION_MOBILITY) * dt
+    if (wind) this.integrateWind(wind)
+    this.desired.x = (this.velocityX + grabReaction.x * GRAB_REACTION_MOBILITY + this.windVelocity.x) * dt
     this.desired.y = this.verticalSpeed * dt
-    this.desired.z = (this.velocityZ + grabReaction.z * GRAB_REACTION_MOBILITY) * dt
+    this.desired.z = (this.velocityZ + grabReaction.z * GRAB_REACTION_MOBILITY + this.windVelocity.z) * dt
+    if (this.windVelocity.lengthSq()) {
+      const length = Math.hypot(this.desired.x, this.desired.z)
+      const limit = 9.5 * dt
+      if (length > limit) {
+        this.desired.x *= limit / length
+        this.desired.z *= limit / length
+      }
+    }
     limitTravel?.(this.desired)
     const movement = this.moveCapsule(this.desired)
+    if (this.windVelocity.lengthSq() && this.collisionBlocked) this.windVelocity.multiplyScalar(0.78)
     this.grounded = this.verticalSpeed <= 0 && this.character.computedGrounded()
     this.support = this.grounded ? 'Grounded' : 'Airborne'
     if (this.grounded || (this.verticalSpeed > 0 && movement.y < this.desired.y - 0.001)) {
       this.verticalSpeed = 0
     }
-    if (facing?.active) {
-      this.turnToward(cameraYaw, AIM_TURN_RATE * (1 - 0.42 * heavy))
+    if (facing?.active && facing.bearing !== undefined) {
+      this.turnToward(facing.bearing, AIM_TURN_RATE * (1 - 0.42 * heavy))
     } else if (this.speed > 0.15 && (moving || Math.hypot(this.velocityX, this.velocityZ) > 0.15)) {
       const angle = Math.atan2(movement.x, movement.z) - this.heading
       this.heading += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-14 * dt))
     }
+  }
+
+  private integrateWind(wind: Vector3Like) {
+    this.windVelocity.x += wind.x * STEP_SECONDS
+    this.windVelocity.z += wind.z * STEP_SECONDS
+    this.windVelocity.multiplyScalar(Math.exp(-(wind.x || wind.z ? 2.2 : 5.4) * STEP_SECONDS))
+      .clampLength(0, WIND.playerSpeed)
+    if (this.windVelocity.lengthSq() < 1e-6) this.windVelocity.setScalar(0)
+    if (wind.y) {
+      const vertical = this.verticalSpeed + wind.y * STEP_SECONDS
+      this.verticalSpeed = wind.y > 0 ? Math.min(vertical, Math.max(this.verticalSpeed, WIND.verticalSpeed))
+        : Math.max(vertical, Math.min(this.verticalSpeed, -7.5))
+    }
+    const lifting = wind.y > -GRAVITY && this.verticalSpeed > 0
+    if (lifting !== this.liftedByWind) {
+      this.liftedByWind = lifting
+      if (lifting) this.character.disableSnapToGround()
+      else this.character.enableSnapToGround(GROUND_SNAP)
+    }
+  }
+
+  private applyDynamicWind(wind: Vector3Like | undefined) {
+    this.windVelocity.setScalar(0)
+    if (this.liftedByWind) {
+      this.liftedByWind = false
+      if (!this.hybrid?.mode && !this.physicalHang) this.character.enableSnapToGround(GROUND_SNAP)
+    }
+    if (!wind || !(wind.x || wind.y || wind.z)) return
+    const hybrid = this.hybrid
+    const root = hybrid?.mode ? hybrid.pelvis.body : this.body
+    if (!root.isDynamic()) return
+    windVelocityDelta(this.windImpulse, wind, root.linvel(), WIND.playerSpeed, WIND.verticalSpeed)
+    // Mass-weight a common impulse across the articulated body to avoid
+    // spinning the pelvis by accelerating one segment ahead of its joints.
+    if (hybrid?.mode) {
+      const { x, y, z } = this.windImpulse
+      for (const { body } of hybrid.parts) body.applyImpulse(
+        this.windImpulse.set(x, y, z).multiplyScalar(body.mass()), true)
+    } else root.applyImpulse(this.windImpulse.multiplyScalar(root.mass()), true)
+  }
+
+  private moveHybrid(hybrid: HybridRagdoll, input: PlayerInput, yaw: number, reelIntent: number,
+    left: SurfaceTarget | null, right: SurfaceTarget | null, reach: readonly [Vector3Like | null, Vector3Like | null]) {
+    if (!hybrid.mode) {
+      this.faceAnchors(left, right)
+      this.entryVelocity()
+      hybrid.begin('Hanging', this.position, this.heading, this.hangEntryVelocity, [left, right],
+        { x: this.accelerationX, y: 0, z: this.accelerationZ })
+      this.body.setEnabled(false)
+      this.character.disableSnapToGround()
+    }
+    this.sprinting = false
+    this.accelerationX = 0
+    this.accelerationZ = 0
+    hybrid.prepareStep()
+    if (hybrid.mode === 'Hanging') {
+      this.faceAnchors(left, right)
+      const [leftLocked, rightLocked] = hybrid.grips
+      const desired = this.hang.move(input, yaw, reelIntent, this, left, right,
+        leftLocked && rightLocked ? this.checkLedgePath : undefined)
+      if (desired) {
+        this.resumeCapsule(this.position, false)
+        this.hang.accept(this.moveCapsule(desired))
+        return true
+      }
+      hybrid.step(input, yaw, this.heading, reelIntent, [left, right], reach)
+      if (this.reactionImpulse.lengthSq()) hybrid.torso.body.applyImpulse(this.reactionImpulse, true)
+      this.hang.tension = hybrid.tension
+      this.hang.pullAssistance = hybrid.pullAssistance
+      this.hang.pulling = hybrid.pulling
+      if (hybrid.mode !== 'Hanging') {
+        this.hang.clear()
+        this.recoveryProbeTime = -Infinity
+      }
+      return true
+    }
+
+    hybrid.step(input, yaw, this.heading, reelIntent, [null, null], [null, null])
+    if (hybrid.mode === 'Recovering' && !(this.recoveringBesideEdge
+      ? this.clearRecoveryStep(hybrid.pelvis.body.translation())
+      : this.findRecovery(hybrid.pelvis.body.translation()))) {
+      hybrid.fall()
+      this.recoveryProbeTime = -Infinity
+    }
+    if (hybrid.mode !== 'Recovering' && hybrid.readyToRecover()) this.prepareRecovery(hybrid)
+    if (hybrid.mode === 'Recovering' && hybrid.elapsed >= HYBRID_TUNING.recoveryTime) {
+      this.resumeCapsule(this.recoveryFeet, true)
+      return false
+    }
+    return true
+  }
+
+  knockDown(impact: Vector3Like) {
+    if (!this.hybrid || this.hybrid.mode === 'Knockdown' || this.hybrid.mode === 'Recovering') return false
+    if (this.hybrid.mode) this.hybrid.knockdown(impact)
+    else {
+      this.entryVelocity().add(impact).clampLength(0, HYBRID_TUNING.knockdownSpeed)
+      this.hybrid.begin('Knockdown', this.position, this.heading, this.hangEntryVelocity, [null, null],
+        { x: this.accelerationX, y: 0, z: this.accelerationZ })
+      this.body.setEnabled(false)
+    }
+    this.hang.clear()
+    this.recoveryProbeTime = -Infinity
+    this.usePropPush(false)
+    return true
+  }
+
+  sampleImpacts(props: readonly GrabbableProp[]) {
+    if (!this.hybrid || this.hybrid.mode) return
+    this.impacts.clear()
+    const playerVelocity = this.hangEntryVelocity.copy(this.position).sub(this.previousPosition).multiplyScalar(1 / STEP_SECONDS)
+    for (const prop of props) {
+      if (!prop.body.isValid() || !prop.collider.isValid() || prop.body.mass() < HYBRID_TUNING.impactMinMass) continue
+      const velocity = this.probeDirection.copy(prop.body.linvel())
+      if (velocity.lengthSq() < HYBRID_TUNING.impactMinPropSpeed ** 2) continue
+      const approach = this.probeStart.copy(this.body.translation()).sub(prop.body.translation()).normalize()
+      const closing = velocity.dot(approach) - playerVelocity.dot(approach)
+      if (closing > HYBRID_TUNING.impactMinClosingSpeed) {
+        const impact = velocity.clone()
+        for (let i = 0; i < prop.body.numColliders(); i++) {
+          this.impacts.set(prop.body.collider(i).handle, impact)
+        }
+      }
+    }
+  }
+
+  propImpact() {
+    if (!this.hybrid || this.hybrid.mode || !this.impacts.size) return null
+    this.impact.set(0, 0, 0)
+    this.world.contactPairsWith(this.collider, (collider) => {
+      const velocity = this.impacts.get(collider.handle)
+      if (velocity && velocity.lengthSq() > this.impact.lengthSq()) this.impact.copy(velocity)
+    })
+    return this.impact.lengthSq() ? this.impact.multiplyScalar(0.57) : null
+  }
+
+  private entryVelocity() {
+    return this.hangEntryVelocity.copy(this.position).sub(this.previousPosition).multiplyScalar(1 / STEP_SECONDS)
+      .clampLength(0, HANG_TUNING.speedLimit)
+  }
+
+  private prepareRecovery(hybrid: HybridRagdoll) {
+    const pelvis = hybrid.pelvis.body.translation()
+    this.recoveringBesideEdge = false
+    if (this.findRecovery(pelvis)) {
+      hybrid.startRecovery()
+      return
+    }
+    if (hybrid.elapsed - this.recoveryProbeTime >= 0.12) {
+      this.recoveryProbeTime = hybrid.elapsed
+      this.recoveryHasDestination = this.findRecoveryNearby(pelvis)
+    }
+    if (!this.recoveryHasDestination) return
+    if (hybrid.elapsed > 1.25 && this.clearRecoveryStep(pelvis)) {
+      this.recoveringBesideEdge = true
+      hybrid.startRecovery()
+      return
+    }
+    hybrid.shiftForRecovery(this.recoveryDestination)
+  }
+
+  // A limb caught on trim can prevent the last few centimetres of settling.
+  // Allow a short get-up step only with a clear path and a supported capsule.
+  // Revalidate the same destination throughout the existing recovery blend.
+  private clearRecoveryStep(pelvis: Vector3Like) {
+    const destination = this.recoveryDestination
+    if (Math.hypot(destination.x - pelvis.x, destination.z - pelvis.z) > 0.24
+      || !this.findRecovery(destination) || Math.abs(this.recoveryFeet.y - destination.y) > 0.04) return false
+    this.probeDirection.copy(this.recoveryFeet).y += 0.78
+    this.probeDirection.sub(pelvis)
+    const distance = this.probeDirection.length()
+    if (distance < 0.001) return true
+    this.recoveryRay.origin = this.probeStart.copy(pelvis)
+    this.recoveryRay.dir = this.probeDirection.multiplyScalar(1 / distance)
+    const hit = this.world.castRay(this.recoveryRay, distance, true,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_GROUPS, this.collider, this.body)
+    return !hit
+  }
+
+  private findRecoveryNearby(pelvis: Vector3Like) {
+    for (const distance of [0.20, 0.40]) {
+      for (const direction of RECOVERY_DIRECTIONS) {
+        this.recoveryProbe.copy(pelvis).addScaledVector(direction, distance)
+        // A body draped over a counter can be above the standing probe's
+        // range. Steer towards a clear lower floor, never into a higher lip.
+        if (!this.findRecovery(this.recoveryProbe, 1.19)
+          || this.recoveryFeet.y > pelvis.y + 0.03) continue
+        this.recoveryDestination.copy(this.recoveryFeet)
+        return true
+      }
+    }
+    return false
+  }
+
+  private findRecovery(origin: Vector3Like, depth = 0.94) {
+    this.downRay.origin = this.probeStart.copy(origin).addScaledVector(this.downRay.dir, -0.15)
+    const floor = this.world.castRayAndGetNormal(this.downRay, depth, true,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_GROUPS, this.collider, this.body)
+    if (!floor || floor.normal.y < 0.68) return false
+    this.recoveryFeet.copy(this.probeStart).addScaledVector(this.downRay.dir, floor.timeOfImpact - 0.018)
+    this.probeDirection.copy(this.recoveryFeet).y += CENTER_ABOVE_FEET
+    return !this.world.intersectionWithShape(this.probeDirection, ROTATION, this.collider.shape,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_GROUPS, this.collider, this.body)
+  }
+
+  private resumeCapsule(feet: Vector3Like, recovering: boolean) {
+    this.hybrid?.stop()
+    Object.assign(this.position, feet)
+    Object.assign(this.previousPosition, feet)
+    this.next.x = feet.x
+    this.next.y = feet.y + CENTER_ABOVE_FEET
+    this.next.z = feet.z
+    this.body.setTranslation(this.next, true)
+    this.body.setNextKinematicTranslation(this.next)
+    this.body.setEnabled(true)
+    this.velocityX = 0
+    this.velocityZ = 0
+    this.verticalSpeed = 0
+    this.jumpBuffer = 0
+    if (recovering) {
+      this.grounded = true
+      this.character.enableSnapToGround(GROUND_SNAP)
+      this.usePropPush(true)
+    }
+  }
+
+  private useHangingBody(active: boolean) {
+    if (this.physicalHang === active) return
+    this.physicalHang = active
+    this.hangAcceleration.set(0, 0, 0)
+    if (active) {
+      this.hangEntryVelocity.copy(this.position).sub(this.previousPosition).multiplyScalar(1 / STEP_SECONDS)
+      this.hangEntryVelocity.clampLength(0, HANG_TUNING.speedLimit)
+      this.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true)
+      this.collider.setFriction(0.04)
+      this.collider.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+      this.body.setLinvel(this.hangEntryVelocity, true)
+      return
+    }
+    this.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true)
+    this.body.setNextKinematicTranslation(this.body.translation())
+    this.collider.setFriction(0.5)
+    this.collider.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Average)
   }
 
   private usePropPush(active: boolean) {
@@ -171,7 +523,13 @@ export class PlayerController {
     const z = targetZ - this.position.z
     const intoFace = Math.hypot(anchor.normal.x, anchor.normal.z) > 0.3
     const toward = Math.atan2(x, z)
-    if (!intoFace || this.hang.ledgePhase === 'Standing') {
+    // On the way across, the hands pass behind the hips. Turning to face
+    // them would spin the character back towards the drop.
+    if (intoFace && this.hang.ledgePhase) {
+      this.turnToward(Math.atan2(-anchor.normal.x, -anchor.normal.z), ANCHOR_TURN_RATE)
+      return
+    }
+    if (!intoFace) {
       if (Math.hypot(x, z) > 0.16) this.turnToward(toward, ANCHOR_TURN_RATE)
       return
     }
@@ -182,9 +540,14 @@ export class PlayerController {
 
   private readonly checkLedgePath = (start: Vector3Like, raised: Vector3, landing: Vector3, deck: GrabbableSurface) => {
     if (!this.clearSegment(start, raised) || !this.clearSegment(raised, landing)) return false
-    this.probeStart.copy(landing).addScaledVector(this.downRay.dir, -0.03)
+    return this.deckBelow(landing, deck, 0.2)
+  }
+
+  private deckBelow(feet: Vector3Like, deck: GrabbableSurface, distance: number, movement?: Vector3Like) {
+    this.probeStart.copy(feet).addScaledVector(this.downRay.dir, -0.03)
+    if (movement) this.probeStart.add(movement)
     this.downRay.origin = this.probeStart
-    const floor = this.world.castRay(this.downRay, 0.2, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+    const floor = this.world.castRay(this.downRay, distance, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
       PLAYER_GROUPS, this.collider, this.body)
     return floor?.collider.handle === deck.collider.handle
   }
@@ -217,11 +580,49 @@ export class PlayerController {
   }
 
   capturePosition() {
+    this.priorVelocity.copy(this.resolvedVelocity)
+    this.readBody()
+    this.resolvedVelocity.subVectors(this.position, this.previousPosition).multiplyScalar(1 / STEP_SECONDS)
+    this.resolvedAcceleration.subVectors(this.resolvedVelocity, this.priorVelocity)
+      .multiplyScalar(1 / STEP_SECONDS).setY(0).clampLength(0, 26)
+    this.landing *= Math.exp(-10 * STEP_SECONDS)
+    if (this.grounded && !this.trackedGround && !this.hang.count) {
+      this.landing = MathUtils.smoothstep(-this.priorVelocity.y, 0.8, JUMP_SPEED)
+    }
+    this.trackedGround = this.grounded
+  }
+
+  private readBody() {
     Object.assign(this.previousPosition, this.position)
+    if (this.hybrid?.mode) {
+      this.hybrid.readPosition()
+      Object.assign(this.position, this.hybrid.feet)
+      const velocity = this.hybrid.velocity
+      this.hangAcceleration.copy(velocity).sub(this.hang.velocity).multiplyScalar(1 / STEP_SECONDS).clampLength(0, 16)
+      this.hang.velocity.copy(velocity)
+      this.speed = Math.hypot(velocity.x, velocity.z)
+      this.bodyVerticalVelocity = velocity.y
+      this.grounded = false
+      this.support = this.hybrid.mode === 'Hanging' ? 'Suspended' : 'Airborne'
+      return
+    }
     const { x, y, z } = this.body.translation()
     this.position.x = x
     this.position.y = y - CENTER_ABOVE_FEET
     this.position.z = z
+    if (this.physicalHang) {
+      const velocity = this.body.linvel()
+      this.hangAcceleration.copy(velocity).sub(this.hang.velocity).multiplyScalar(1 / STEP_SECONDS).clampLength(0, 16)
+      this.hang.velocity.copy(velocity)
+      this.speed = Math.hypot(velocity.x, velocity.z)
+      this.bodyVerticalVelocity = velocity.y
+      this.downRay.origin = this.probeStart.set(x, this.position.y + 0.045, z)
+      const floor = this.world.castRayAndGetNormal(this.downRay, 0.075, true,
+        RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_GROUPS, this.collider, this.body)
+      this.grounded = velocity.y < 0.16 && Boolean(floor && floor.normal.y > 0.65)
+      this.support = this.grounded ? 'Braced' : 'Suspended'
+      this.collisionBlocked = false
+    }
   }
 
   needsReset() {
@@ -230,12 +631,18 @@ export class PlayerController {
   }
 
   reset() {
+    this.reaching = this.reeling = false
+    this.windVelocity.setScalar(0)
+    this.liftedByWind = false
+    this.hybrid?.stop()
+    this.body.setEnabled(true)
+    this.useHangingBody(false)
     this.hang.clear()
     this.character.enableSnapToGround(GROUND_SNAP)
     this.usePropPush(true)
-    this.next.x = 0
-    this.next.y = CENTER_ABOVE_FEET + SPAWN_Y
-    this.next.z = 0
+    this.next.x = this.spawn.x
+    this.next.y = CENTER_ABOVE_FEET + this.spawn.y
+    this.next.z = this.spawn.z
     this.body.setTranslation(this.next, true)
     this.body.setNextKinematicTranslation(this.next)
     this.capturePosition()
@@ -244,8 +651,12 @@ export class PlayerController {
     this.velocityZ = 0
     this.verticalSpeed = 0
     this.jumpBuffer = 0
-    this.heading = 0
-    this.previousHeading = 0
+    this.heading = this.previousHeading = this.spawn.heading
+    this.impacts.clear()
+    this.resolvedAcceleration.setScalar(0)
+    this.resolvedVelocity.setScalar(0)
+    this.trackedGround = false
+    this.landing = 0
     this.grounded = false
     this.support = 'Airborne'
     this.speed = 0

@@ -1,27 +1,31 @@
 import {
   BoxGeometry, Color, DirectionalLight, Fog, GridHelper, HemisphereLight, Mesh,
   MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Vector3,
-  WebGLRenderer,
+  WebGLRenderer, Texture, SkinnedMesh,
 } from 'three'
-import type { BufferGeometry, Material } from 'three'
+import type { BufferGeometry, Group, Material, Object3D } from 'three'
 import type { GrabbableProp } from '../physics/playgroundPhysics.ts'
 import type { HandTarget } from '../interactions/PropTargeting.ts'
 import type { HandGrabState } from '../interactions/StickyHands.ts'
 import { FIXED_BOXES, FLOOR_SIZE, PROP_BOXES } from '../physics/playgroundPhysics.ts'
 
 class PropView {
-  readonly mesh: Mesh<BoxGeometry, MeshStandardMaterial>
+  readonly mesh: Object3D
+  private readonly materials = new Set<MeshStandardMaterial>()
   private readonly current = new Vector3()
   private readonly previous = new Vector3()
   private readonly rotation = new Quaternion()
   private readonly previousRotation = new Quaternion()
 
-  constructor(prop: GrabbableProp, box: (typeof PROP_BOXES)[number]) {
+  constructor(prop: GrabbableProp, box: (typeof PROP_BOXES)[number], model?: Group) {
     this.prop = prop
-    this.mesh = new Mesh(new BoxGeometry(...box.size), new MeshStandardMaterial({ color: box.color }))
+    this.mesh = model ?? new Mesh(new BoxGeometry(...box.size), new MeshStandardMaterial({ color: box.color }))
     this.mesh.name = prop.label
-    this.mesh.castShadow = true
-    this.mesh.receiveShadow = true
+    this.mesh.traverse(node => {
+      if (!(node instanceof Mesh)) return
+      node.castShadow = node.receiveShadow = true
+      if (node.material instanceof MeshStandardMaterial) this.materials.add(node.material)
+    })
     this.capture()
     this.previous.copy(this.current)
     this.previousRotation.copy(this.rotation)
@@ -45,21 +49,32 @@ class PropView {
   }
 
   highlight(available: boolean, attached: boolean) {
-    this.mesh.material.emissive.setHex(0x9ae5b8)
-    this.mesh.material.emissiveIntensity = attached ? 0.23 : available ? 0.12 : 0
+    for (const material of this.materials) {
+      material.emissive.setHex(0x9ae5b8)
+      material.emissiveIntensity = attached ? 0.23 : available ? 0.12 : 0
+    }
   }
 }
 
 export class PlaygroundView {
   readonly scene = new Scene()
   readonly camera = new PerspectiveCamera(68, 1, 0.04, 90)
-  readonly renderer = new WebGLRenderer({ antialias: true })
+  readonly renderer: WebGLRenderer
   private readonly props: PropView[]
   private readonly propViews = new Map<GrabbableProp, PropView>()
+  readonly titleLight = new DirectionalLight(0xffe2af, 1.8)
   private readonly sun = new DirectionalLight(0xffedcc, 2)
   private readonly resizeObserver: ResizeObserver
+  private readonly adaptive: boolean
+  private sampleStart = 0
+  private frameCount = 0
+  private resolution = 1
+  private quality = 'Auto'
 
-  constructor(container: HTMLElement, props: GrabbableProp[]) {
+  constructor(container: HTMLElement, props: GrabbableProp[],
+    arena?: { map: Group; visuals: Map<GrabbableProp, Group> }) {
+    this.adaptive = !!arena
+    this.renderer = new WebGLRenderer({ antialias: !arena })
     const sky = new Color(0xa9c9d6)
     this.scene.background = sky
     this.scene.fog = new Fog(sky, 24, 62)
@@ -74,8 +89,36 @@ export class PlaygroundView {
     this.sun.shadow.camera.bottom = -22
     this.sun.shadow.camera.far = 50
     this.sun.shadow.normalBias = 0.035
-    this.scene.add(this.sun)
+    this.titleLight.position.set(1, 4, 6)
+    this.titleLight.visible = false
+    this.scene.add(this.sun, this.titleLight)
 
+    if (arena) this.scene.add(arena.map)
+    else this.addPracticeCourse()
+
+    this.props = props.map((prop, index) => new PropView(prop, PROP_BOXES[index], arena?.visuals.get(prop)))
+    for (const prop of this.props) {
+      this.scene.add(prop.mesh)
+      this.propViews.set(prop.prop, prop)
+    }
+
+    this.renderer.shadowMap.enabled = true
+    this.renderer.domElement.setAttribute('aria-label', 'Pinoy Brawl 3D physics playground')
+    container.prepend(this.renderer.domElement)
+    const resize = () => {
+      const width = Math.max(1, container.clientWidth)
+      const height = Math.max(1, container.clientHeight)
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * this.resolution)
+      this.renderer.setSize(width, height, false)
+      this.camera.aspect = width / height
+      this.camera.updateProjectionMatrix()
+    }
+    this.resizeObserver = new ResizeObserver(resize)
+    this.resizeObserver.observe(container)
+    resize()
+  }
+
+  private addPracticeCourse() {
     const floor = new Mesh(new PlaneGeometry(FLOOR_SIZE, FLOOR_SIZE),
       new MeshStandardMaterial({ color: 0x85948e }))
     floor.rotation.x = -Math.PI / 2
@@ -91,27 +134,6 @@ export class PlaygroundView {
       mesh.castShadow = true
       this.scene.add(mesh)
     }
-
-    this.props = props.map((prop, index) => new PropView(prop, PROP_BOXES[index]))
-    for (const prop of this.props) {
-      this.scene.add(prop.mesh)
-      this.propViews.set(prop.prop, prop)
-    }
-
-    this.renderer.shadowMap.enabled = true
-    this.renderer.domElement.setAttribute('aria-label', 'Pinoy Brawl 3D physics playground')
-    container.prepend(this.renderer.domElement)
-    const resize = () => {
-      const width = Math.max(1, container.clientWidth)
-      const height = Math.max(1, container.clientHeight)
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
-      this.renderer.setSize(width, height, false)
-      this.camera.aspect = width / height
-      this.camera.updateProjectionMatrix()
-    }
-    this.resizeObserver = new ResizeObserver(resize)
-    this.resizeObserver.observe(container)
-    resize()
   }
 
   captureProps() {
@@ -139,7 +161,33 @@ export class PlaygroundView {
     return prop ? prop.mesh.localToWorld(point.copy(target.localPoint)) : null
   }
 
-  render() {
+  private adjustResolution(now: number) {
+    this.sampleStart ||= now
+    this.frameCount++
+    const elapsed = now - this.sampleStart
+    if (elapsed < 2000) return
+    const fps = this.frameCount * 1000 / elapsed
+    this.frameCount = 0
+    this.sampleStart = now
+    // Hysteresis avoids oscillating between two sizes. Ignore long background pauses.
+    if (elapsed > 3000) return
+    const next = fps < 22 ? 0.7 : fps > 52 ? 1 : this.resolution
+    if (next === this.resolution) return
+    this.resolution = next
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * next)
+  }
+
+  setQuality(quality: string) {
+    if (this.quality === quality) return
+    this.quality = quality
+    this.resolution = quality === 'Low' ? 0.65 : 1
+    this.renderer.shadowMap.enabled = quality !== 'Low'
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * this.resolution)
+    this.sampleStart = this.frameCount = 0
+  }
+
+  render(now: number) {
+    if (this.adaptive && this.quality === 'Auto') this.adjustResolution(now)
     this.renderer.render(this.scene, this.camera)
   }
 
@@ -147,7 +195,9 @@ export class PlaygroundView {
     this.resizeObserver.disconnect()
     const geometries = new Set<BufferGeometry>()
     const materials = new Set<Material>()
+    const textures = new Set<Texture>()
     this.scene.traverse((object) => {
+      if (object instanceof SkinnedMesh) object.skeleton.dispose()
       if (object instanceof Mesh || object instanceof GridHelper) {
         geometries.add(object.geometry)
         const material = object.material
@@ -156,7 +206,14 @@ export class PlaygroundView {
       }
     })
     geometries.forEach((geometry) => geometry.dispose())
-    materials.forEach((material) => material.dispose())
+    materials.forEach(material => {
+      for (const value of Object.values(material)) if (value instanceof Texture) textures.add(value)
+      material.dispose()
+    })
+    textures.forEach(texture => {
+      texture.dispose()
+      if (typeof ImageBitmap !== 'undefined' && texture.image instanceof ImageBitmap) texture.image.close()
+    })
     this.sun.shadow.dispose()
     this.scene.clear()
     this.renderer.dispose()

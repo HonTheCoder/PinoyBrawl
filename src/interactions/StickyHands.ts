@@ -5,8 +5,8 @@ import { LEFT_GRAB, RIGHT_GRAB } from '../input/PlaygroundInput.ts'
 import type { GrabInput } from '../input/PlaygroundInput.ts'
 import { applyPropImpulse, GRAVITY, STEP_SECONDS } from '../physics/playgroundPhysics.ts'
 import type { GrabbableProp, GrabbableSurface } from '../physics/playgroundPhysics.ts'
-import { EYE_HEIGHT, GRAB_REACH_METERS, limitMagnitude, PropTargeting, shoulderOrigin, validProp, validSurface } from './PropTargeting.ts'
-import type { GrabTarget, HandTarget, InteractionPose, SurfaceTarget } from './PropTargeting.ts'
+import { closestContact, EYE_HEIGHT, GRAB_REACH_METERS, limitMagnitude, PropTargeting, shoulderOrigin, validProp, validSurface } from './PropTargeting.ts'
+import type { ArmProfile, GrabTarget, HandTarget, InteractionPose, SurfaceTarget } from './PropTargeting.ts'
 import { isCarryable, weightForMass } from './carryTuning.ts'
 import { STICKY_TUNING as tuning } from './stickyTuning.ts'
 
@@ -14,8 +14,13 @@ export { GRAB_REACH_METERS } from './PropTargeting.ts'
 export type { GrabTarget } from './PropTargeting.ts'
 
 const UP = new Vector3(0, 1, 0)
+const CLIMB_REACH = { minimumAimY: 0.24, minimumRise: 0.16, lipClearance: 0.025, steps: [0.54, 0.36, 0.20] } as const
+// Leave room for the free elbow to bend and the loaded shoulder to swing
+// while the wrist travels. A full-span rise can stall short of a real contact.
+const JOINTED_CLIMB_STEPS = [0.36, 0.28, 0.20, 0.10, 0, -0.10, -0.20, -0.30, -0.36] as const
 
 type HandPhase = 'free' | 'ready' | 'reaching' | 'attached' | 'released'
+type ReleaseSource = 'Input' | 'Capture' | 'Player' | 'Physics' | 'Ownership' | 'Session'
 
 export type HandGrabState = {
   phase: HandPhase
@@ -28,12 +33,13 @@ export type HandGrabState = {
   torqueLimited: boolean
   liftingHands: number
   reason: string | null
+  releaseSource: ReleaseSource | null
 }
 
 class Grip {
   readonly state: HandGrabState = {
     phase: 'free', target: null, distance: null, reachPoint: null, tension: 0, obstructed: false,
-    forceLimited: false, torqueLimited: false, liftingHands: 0, reason: null,
+    forceLimited: false, torqueLimited: false, liftingHands: 0, reason: null, releaseSource: null,
   }
   readonly force = new Vector3()
   readonly origin = new Vector3()
@@ -43,6 +49,7 @@ class Grip {
   readonly forcePoint = new Vector3()
   readonly restOffset = new Vector3()
   readonly goalOffset = new Vector3()
+  readonly aim = new Vector3()
   initialYaw = 0
   initialElevation = 0
   currentYaw = 0
@@ -55,7 +62,11 @@ class Grip {
   cooldown = 0
   requiresRelease = false
 
-  clear() {
+  clear(reason: string, source: ReleaseSource) {
+    if (this.body || this.surface) {
+      this.state.reason = reason
+      this.state.releaseSource = source
+    }
     this.body = null
     this.surface = null
     this.aimedTarget = null
@@ -73,12 +84,11 @@ class Grip {
     this.torque = 0
   }
 
-  break(reason: string) {
-    this.clear()
+  break(reason: string, source: ReleaseSource = 'Physics') {
+    this.clear(reason, source)
     this.cooldown = tuning.regrabSeconds
     this.requiresRelease = true
     this.state.phase = 'released'
-    this.state.reason = reason
   }
 }
 
@@ -97,13 +107,16 @@ export class StickyHands {
   private readonly torque = new Vector3()
   private readonly impulse = new Vector3()
   private readonly reaction = new Vector3()
+  private readonly arms?: ArmProfile
   private readonly surfaces: Map<number, GrabbableSurface>
 
   constructor(
     world: RAPIER.World,
     props: readonly GrabbableProp[],
     surfaces: readonly GrabbableSurface[] = [],
+    arms?: ArmProfile,
   ) {
+    this.arms = arms
     this.targeting = new PropTargeting(world)
     this.props = props
     this.surfaces = new Map(surfaces.map((surface) => [surface.collider.handle, surface]))
@@ -124,17 +137,33 @@ export class StickyHands {
     return this.rightGrip.state.obstructed ? null : this.rightGrip.surface
   }
 
+  reachingPoint(button: number) {
+    const hand = button === LEFT_GRAB ? this.left : this.right
+    return hand.phase === 'reaching' || (hand.target && 'prop' in hand.target && !hand.obstructed)
+      ? hand.target?.point ?? hand.reachPoint : hand.reachPoint
+  }
+
+  // Once a load is held, follow its physical bearing even if the camera looks away.
+  loadBearing(player: InteractionPose) {
+    const left = this.leftGrip.body
+    const right = this.rightGrip.body
+    if (!left && !right) return undefined
+    const a = (left ?? right)!.body.translation()
+    const b = right?.body.translation() ?? a
+    const x = (a.x + b.x) / 2 - player.position.x
+    const z = (a.z + b.z) / 2 - player.position.z
+    return Math.hypot(x, z) < 0.16 ? player.heading : Math.atan2(x, z)
+  }
+
   get pairedLoadMass() {
     const body = this.leftGrip.body
     return body && body === this.rightGrip.body && body.body.isValid()
       && !this.leftGrip.state.obstructed && !this.rightGrip.state.obstructed ? body.body.mass() : 0
   }
 
-  reset(held = 0, reason = 'Player reset') {
-    if (this.leftGrip.body || this.leftGrip.surface) this.leftGrip.state.reason = reason
-    if (this.rightGrip.body || this.rightGrip.surface) this.rightGrip.state.reason = reason
-    this.leftGrip.clear()
-    this.rightGrip.clear()
+  reset(held = 0, reason = 'Player reset', source: ReleaseSource = 'Player') {
+    this.leftGrip.clear(reason, source)
+    this.rightGrip.clear(reason, source)
     this.leftGrip.cooldown = 0
     this.rightGrip.cooldown = 0
     this.leftGrip.requiresRelease = Boolean(held & LEFT_GRAB)
@@ -142,34 +171,58 @@ export class StickyHands {
     this.reaction.set(0, 0, 0)
   }
 
+  rejectSurfaceGrips(hands: number) {
+    if ((hands & LEFT_GRAB) && this.leftGrip.surface) this.leftGrip.break('Physical wrist could not reach anchor')
+    if ((hands & RIGHT_GRAB) && this.rightGrip.surface) this.rightGrip.break('Physical wrist could not reach anchor')
+  }
+
   step(input: GrabInput, player: InteractionPose, aim: Vector3Like, reservedHands = 0,
     carriedProp: GrabbableProp | null = null): Vector3Like {
     if (!input.active || input.interruption) {
-      this.reset(input.held, input.interruption ?? 'Pointer lock lost')
+      this.reset(input.held, input.interruption ?? 'Pointer lock lost', 'Capture')
       return this.reaction
     }
 
     const { position, heading } = player
-    this.eye.set(position.x, position.y + EYE_HEIGHT, position.z)
-    shoulderOrigin(this.leftGrip.origin, position, heading, 1)
-    shoulderOrigin(this.rightGrip.origin, position, heading, -1)
+    const physicalPose = player.gripPose
+    if (physicalPose) {
+      this.eye.copy(physicalPose.eye)
+      this.leftGrip.origin.copy(physicalPose.left)
+      this.rightGrip.origin.copy(physicalPose.right)
+    } else {
+      this.eye.set(position.x, position.y + EYE_HEIGHT, position.z)
+      shoulderOrigin(this.leftGrip.origin, position, heading, 1)
+      shoulderOrigin(this.rightGrip.origin, position, heading, -1)
+      // Dip the shoulders slightly for low contacts. The same reach and two LOS checks still apply.
+      const dip = 0.10 * MathUtils.smoothstep(-aim.y, 0.76, 0.94)
+      if (!this.leftGrip.surface) this.leftGrip.origin.y -= dip
+      if (!this.rightGrip.surface) this.rightGrip.origin.y -= dip
+    }
     const left = this.leftGrip
     const right = this.rightGrip
-    if (reservedHands & LEFT_GRAB) left.clear()
-    else this.updateHand(left, right, LEFT_GRAB, input, player, aim, carriedProp)
-    if (reservedHands & RIGHT_GRAB) right.clear()
-    else this.updateHand(right, left, RIGHT_GRAB, input, player, aim, carriedProp)
+    // Constrain only the free arm, never edit a locked contact or the orbit itself.
+    const yaw = Math.atan2(aim.x, aim.z)
+    const delta = Math.atan2(Math.sin(yaw - heading), Math.cos(yaw - heading))
+    const horizontal = Math.hypot(aim.x, aim.z)
+    for (const grip of [left, right]) {
+      const side = grip === left ? 1 : -1
+      const angle = heading + side * MathUtils.clamp(side * delta, -0.62, 1.52)
+      grip.aim.set(Math.sin(angle) * horizontal, aim.y, Math.cos(angle) * horizontal)
+    }
+    if (reservedHands & LEFT_GRAB) left.clear('Hand reserved by carry', 'Ownership')
+    else this.updateHand(left, right, LEFT_GRAB, input, player, left.aim, carriedProp, physicalPose?.reach)
+    if (reservedHands & RIGHT_GRAB) right.clear('Hand reserved by carry', 'Ownership')
+    else this.updateHand(right, left, RIGHT_GRAB, input, player, right.aim, carriedProp, physicalPose?.reach)
 
     const lift = MathUtils.smoothstep(aim.y, tuning.liftStart, tuning.liftFull)
     const paired = this.pairedLoadMass > 0
     const mass = paired && left.body ? left.body.body.mass() : 0
     const liftAcceleration = MathUtils.lerp(tuning.lightLiftAcceleration, tuning.heavyLiftAcceleration,
-      MathUtils.smoothstep(mass, 12, 58))
+      MathUtils.smoothstep(mass, tuning.lightMass, tuning.heavyMass))
     const pairedLimit = left.body && paired && isCarryable(left.body, mass)
       ? MathUtils.lerp(tuning.combinedForce,
         Math.min(tuning.pairedLiftForce, mass * (-GRAVITY + liftAcceleration)), lift)
       : tuning.combinedForce
-    const yaw = Math.atan2(aim.x, aim.z)
     if (left.body && !left.state.obstructed) this.drive(left, left.body, player, yaw, aim.y, lift, paired, pairedLimit)
     if (right.body && !right.state.obstructed) this.drive(right, right.body, player, yaw, aim.y, lift, paired, pairedLimit)
 
@@ -187,10 +240,9 @@ export class StickyHands {
     }
     this.applyGrip(left, scale, leverScale)
     this.applyGrip(right, scale, leverScale)
-    this.extendIfEmpty(left, input.held & ~reservedHands & LEFT_GRAB, aim)
-    this.extendIfEmpty(right, input.held & ~reservedHands & RIGHT_GRAB, aim)
+    this.extendIfEmpty(left, input.held & ~reservedHands & LEFT_GRAB, left.aim)
+    this.extendIfEmpty(right, input.held & ~reservedHands & RIGHT_GRAB, right.aim)
     this.reaction.addVectors(left.force, right.force).multiplyScalar(-scale)
-    this.reaction.y = 0
     limitMagnitude(this.reaction, tuning.playerReaction)
     return this.reaction
   }
@@ -220,11 +272,11 @@ export class StickyHands {
   }
 
   private updateHand(grip: Grip, partner: Grip, button: number, input: GrabInput, player: InteractionPose, aim: Vector3Like,
-    carriedProp: GrabbableProp | null) {
+    carriedProp: GrabbableProp | null, jointedReach?: number) {
     const held = Boolean(input.held & button)
     grip.cooldown = Math.max(0, grip.cooldown - STEP_SECONDS)
     if (!held || (input.released & button)) {
-      grip.clear()
+      grip.clear('Mouse button released', 'Input')
       grip.requiresRelease = false
     }
     if (held && (grip.requiresRelease || grip.cooldown > 0)) {
@@ -232,21 +284,21 @@ export class StickyHands {
       return
     }
     if (grip.body) {
-      if (grip.body === carriedProp) grip.break('Prop ownership changed')
+      if (grip.body === carriedProp) grip.break('Prop ownership changed', 'Ownership')
       else this.updateAttachment(grip, grip.body)
       return
     }
     if (grip.surface) {
-      this.updateSurface(grip, grip.surface, player.position.y)
+      this.updateSurface(grip, grip.surface, player.position.y, Boolean((player.gripPose?.locked ?? 0) & button))
       return
     }
 
     const prop = this.findTarget(grip, aim, carriedProp)
-    const surface = this.surfaces.size ? this.targeting.surfaceAlong(grip.origin, this.eye, aim, this.surfaces) : null
+    const surface = this.surfaces.size ? this.targeting.surfaceAlong(grip.origin, this.eye, aim, this.surfaces, jointedReach) : null
     const direct = surface && (!prop || grip.origin.distanceTo(surface.point) < grip.origin.distanceTo(prop.point))
       ? surface : prop
-    const candidate = direct ?? (held && partner.surface && !partner.state.obstructed
-      ? this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, partner.surface) : null)
+    const support = held && !partner.state.obstructed ? partner.surface : null
+    const candidate = this.reachCandidate(grip, partner, aim, support, direct, jointedReach)
     grip.state.target = candidate
     grip.state.distance = candidate ? grip.origin.distanceTo(candidate.point) : null
     grip.state.phase = held ? 'reaching' : candidate ? 'ready' : 'free'
@@ -264,6 +316,7 @@ export class StickyHands {
     grip.elapsed += STEP_SECONDS
     if (grip.elapsed + Number.EPSILON < tuning.acquireSeconds) return
     grip.state.reason = null
+    grip.state.releaseSource = null
     if ('surface' in candidate) {
       grip.surface = candidate
       this.updateSurface(grip, candidate, player.position.y)
@@ -284,12 +337,58 @@ export class StickyHands {
     this.updateAttachment(grip, candidate.prop)
   }
 
+  private reachCandidate(grip: Grip, partner: Grip, aim: Vector3Like, support: SurfaceTarget | null,
+    direct: HandTarget | null, jointedReach?: number) {
+    if (!support) return direct
+    if (this.aimingUpWall(support, aim)) {
+      const higher = this.higherSurface(grip, partner, aim, support, direct, jointedReach)
+      if (higher) return higher
+      if (jointedReach && (!direct || 'surface' in direct && direct.surface === support.surface
+        && direct.point.y < support.point.y + CLIMB_REACH.minimumRise)) return null
+    }
+    return direct ?? this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, support, undefined, jointedReach)
+  }
+
+  private higherSurface(grip: Grip, partner: Grip, aim: Vector3Like, support: SurfaceTarget,
+    direct: HandTarget | null, jointedReach?: number) {
+    if (direct && (!('surface' in direct) || direct.surface !== support.surface
+      || direct.point.y >= support.point.y + CLIMB_REACH.minimumRise)) return null
+    let overheadBlocked = false
+    for (const rise of jointedReach ? JOINTED_CLIMB_STEPS : CLIMB_REACH.steps) {
+      const target = this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, support, rise, jointedReach)
+      if (!target) continue
+      if (!jointedReach) return target
+      if (!this.targeting.clearClimbApproach(target)) {
+        overheadBlocked = true
+        continue
+      }
+      // A tight brace must leave room for the elbow to fold. In a
+      // confined corner try the next lower visible point instead.
+      if (rise <= 0 && grip.origin.distanceTo(target.point) < 0.33) continue
+      // A low beam can occlude every higher ray before the approach
+      // test runs. Verify that obstruction from the visible brace too.
+      if (rise > 0 || overheadBlocked
+        || !this.targeting.clearClimbApproach(target, JOINTED_CLIMB_STEPS[0] - rise)) return target
+    }
+    const top = support.standTop ?? support.surface.standTop
+    if (top !== undefined && top - support.point.y <= CLIMB_REACH.steps[2]) {
+      const rise = Math.max(0, top - CLIMB_REACH.lipClearance - support.point.y)
+      return this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, support, rise, jointedReach)
+    }
+    return null
+  }
+
+  private aimingUpWall(support: SurfaceTarget, aim: Vector3Like) {
+    return support.surface.climbable && aim.y >= CLIMB_REACH.minimumAimY && Math.abs(support.normal.y) <= 0.96
+      && support.normal.x * aim.x + support.normal.z * aim.z <= -0.25 * Math.hypot(aim.x, aim.z)
+  }
+
   private findTarget(grip: Grip, aim: Vector3Like, carriedProp: GrabbableProp | null): GrabTarget | null {
     let selected: GrabbableProp | null = null
     let bestScore = -Infinity
     for (const prop of this.props) {
       if (prop === carriedProp || !validProp(prop)) continue
-      const point = prop.collider.projectPoint(grip.origin, false)?.point
+      const point = closestContact(prop, grip.origin)
       if (!point) continue
       const distance = grip.origin.distanceTo(point)
       if (!(distance <= GRAB_REACH_METERS)) continue
@@ -322,7 +421,7 @@ export class StickyHands {
     this.setObstructed(grip, !this.targeting.visible(grip.origin, point, prop))
   }
 
-  private updateSurface(grip: Grip, target: SurfaceTarget, feetY: number) {
+  private updateSurface(grip: Grip, target: SurfaceTarget, feetY: number, locked = false) {
     if (!validSurface(target.surface)) {
       grip.break('Surface removed or disabled')
       return
@@ -336,9 +435,12 @@ export class StickyHands {
     grip.state.phase = 'attached'
     grip.state.distance = distance
     grip.state.target = target
-    const aboveDeck = target.surface.standTop !== undefined && feetY >= target.surface.standTop - 0.025
-    this.setObstructed(grip, (!aboveDeck && separation.dot(target.normal) < -0.025)
-      || !this.targeting.visible(grip.origin, target.point, target.surface))
+    const top = target.standTop ?? target.surface.standTop
+    const aboveDeck = top !== undefined && feetY >= top - 0.025
+    // A physical elbow can bend around a corner. The wrist joint and limb collisions
+    // own an acquired grip, even when the straight shoulder ray briefly hits trim.
+    this.setObstructed(grip, !locked && !aboveDeck && (separation.dot(target.normal) < -0.025
+      || !this.targeting.visible(grip.origin, target.point, target.surface)))
   }
 
   private setObstructed(grip: Grip, obstructed: boolean) {
@@ -361,11 +463,26 @@ export class StickyHands {
       return
     }
     const weight = weightForMass(mass)
-    const yawError = MathUtils.euclideanModulo(yaw - grip.currentYaw + Math.PI, 2 * Math.PI) - Math.PI
+    // Each grip may be driving a different body.
+    this.bodyPosition.copy(body.translation())
+    const bearing = Math.atan2(this.bodyPosition.x - player.position.x, this.bodyPosition.z - player.position.z)
+    const lead = Math.atan2(Math.sin(yaw - bearing), Math.cos(yaw - bearing))
+    const goalYaw = bearing + MathUtils.clamp(lead, -0.85, 0.85)
+    const yawError = MathUtils.euclideanModulo(goalYaw - grip.currentYaw + Math.PI, 2 * Math.PI) - Math.PI
     grip.currentYaw += MathUtils.clamp(yawError, -weight.turnRate * STEP_SECONDS, weight.turnRate * STEP_SECONDS)
     this.goalDelta.copy(grip.restOffset).applyAxisAngle(UP, grip.currentYaw - grip.initialYaw)
     this.goalDelta.y += tuning.pitchHeight * (elevation - grip.initialElevation) + tuning.liftHeight * lift
     this.goalDelta.add(player.position).sub(grip.origin)
+    if (this.arms) {
+      // Bring a lifted prop into the hand's working volume using the existing
+      // force-limited spring. Acquisition still uses the approved reach tests.
+      const side = grip === this.leftGrip ? 1 : -1
+      this.offset.set(player.position.x + Math.cos(player.heading) * this.arms.offset * side,
+        player.position.y + this.arms.height, player.position.z - Math.sin(player.heading) * this.arms.offset * side)
+      this.goalDelta.add(grip.origin).sub(this.offset)
+      limitMagnitude(this.goalDelta, MathUtils.lerp(GRAB_REACH_METERS, this.arms.span * 0.92, lift))
+      this.goalDelta.add(this.offset).sub(grip.origin)
+    }
     limitMagnitude(this.goalDelta, GRAB_REACH_METERS)
     this.goalDelta.add(grip.origin).sub(player.position).sub(grip.goalOffset)
     limitMagnitude(this.goalDelta, weight.goalSpeed * STEP_SECONDS)
@@ -377,9 +494,10 @@ export class StickyHands {
       .multiplyScalar(1 / STEP_SECONDS).sub(body.velocityAtPoint(grip.forcePoint))
     const loadMass = paired ? mass / 2 : mass
     const dampingMass = MathUtils.lerp(mass, loadMass, lift)
-    const damping = 2 * tuning.dampingRatio * Math.sqrt(tuning.spring * dampingMass)
+    const spring = Math.min(tuning.spring, dampingMass * 100)
+    const damping = 2 * tuning.dampingRatio * Math.sqrt(spring * dampingMass)
     const point = grip.worldPoint
-    grip.force.copy(grip.goalOffset).add(player.position).sub(point).multiplyScalar(tuning.spring)
+    grip.force.copy(grip.goalOffset).add(player.position).sub(point).multiplyScalar(spring)
       .addScaledVector(this.relativeVelocity, damping)
     const carryable = isCarryable(prop, mass)
     if (carryable) grip.force.y -= GRAVITY * loadMass * tuning.gravityAssist * lift
@@ -388,16 +506,29 @@ export class StickyHands {
       grip.break('Invalid grip force')
       return
     }
-    const handLimit = paired && carryable ? Math.max(tuning.handForce, pairedLimit / 2) : tuning.handForce
+    let handLimit: number = paired && carryable ? Math.max(tuning.handForce, pairedLimit / 2) : tuning.handForce
+    const dragging = !paired && carryable && mass * -GRAVITY > tuning.handForce
+    if (dragging) {
+      // A single grip on a heavy load needs traction. Reserve horizontal force
+      // even when looking up, without letting one hand lift the full weight.
+      handLimit = MathUtils.lerp(tuning.handForce, tuning.dragForce,
+        MathUtils.smoothstep(mass, tuning.handForce / -GRAVITY, tuning.heavyMass))
+      grip.force.y = Math.min(grip.force.y, handLimit * tuning.dragVerticalShare)
+    }
     const forceLimit = Math.min(handLimit, mass * tuning.propAcceleration)
     grip.state.forceLimited = grip.force.lengthSq() > forceLimit ** 2
-    grip.state.liftingHands = lift > 0 && carryable ? paired ? 2 : 1 : 0
+    grip.state.liftingHands = lift > 0 && carryable && !dragging ? paired ? 2 : 1 : 0
     limitMagnitude(grip.force, forceLimit)
     this.offset.copy(grip.forcePoint).sub(center)
     const torqueMagnitude = this.torque.crossVectors(this.offset, grip.force).length()
     const inertia = body.principalInertia()
     grip.minimumInertia = Math.min(inertia.x, inertia.y, inertia.z)
-    const torqueLimit = Math.min(tuning.handTorque, grip.minimumInertia * tuning.angularAcceleration)
+    // Shorten the lever only when it would accelerate an already spinning load.
+    // Collision spin and opposing torques remain physical.
+    const spin = body.angvel()
+    const brake = this.torque.dot(spin) > 0
+      ? MathUtils.smoothstep(Math.hypot(spin.x, spin.y, spin.z), tuning.spinBrakeStart, tuning.spinBrakeEnd) : 0
+    const torqueLimit = Math.min(tuning.handTorque, grip.minimumInertia * tuning.angularAcceleration) * (1 - brake)
     grip.state.torqueLimited = torqueMagnitude > torqueLimit
     if (torqueMagnitude > torqueLimit) grip.forcePoint.lerp(center, 1 - torqueLimit / torqueMagnitude)
     grip.torque = Math.min(torqueMagnitude, torqueLimit)
