@@ -118,7 +118,11 @@ export class PlayerController {
   get isPhysicalHanging() { return this.physicalHang || this.hybrid?.mode === 'Hanging' }
   get supportHands() {
     if (this.hybrid?.mode) return this.hybrid.mode === 'Hanging' ? this.hybrid.supportHands : 0
-    return this.physicalHang ? this.hang.supportHands : 0
+    // The checked mantle takes over from the wrist joints as soon as
+    // the second contact locks. Keep reporting the load-bearing hands
+    // through the rise and crossing until the feet take the load.
+    const transferring = this.hang.ledgePhase && !this.hang.standingDeck
+    return this.physicalHang || transferring ? this.hang.supportHands : 0
   }
   get recoveryPosition() { return this.hybrid?.mode === 'Recovering' ? this.recoveryFeet : null }
   get gripPose() {
@@ -243,7 +247,7 @@ export class PlayerController {
       }
     }
     limitTravel?.(this.desired)
-    const movement = this.moveCapsule(this.desired)
+    const movement = this.moveCapsule(this.desired, this.grounded && moving && this.verticalSpeed <= 0)
     if (this.windVelocity.lengthSq() && this.collisionBlocked) this.windVelocity.multiplyScalar(0.78)
     this.grounded = this.verticalSpeed <= 0 && this.character.computedGrounded()
     this.support = this.grounded ? 'Grounded' : 'Airborne'
@@ -314,10 +318,29 @@ export class PlayerController {
     if (hybrid.mode === 'Hanging') {
       this.faceAnchors(left, right)
       const [leftLocked, rightLocked] = hybrid.grips
-      const desired = this.hang.move(input, yaw, reelIntent, this, left, right,
-        leftLocked && rightLocked ? this.checkLedgePath : undefined)
+      // When bent knees put the proxy feet below the ground, start the
+      // checked rise from the actual supporting surface under the pelvis.
+      const feet = this.recoveryFeet.copy(this.position)
+      if (reelIntent < -0.12 && (leftLocked || rightLocked)) {
+        this.downRay.origin = this.probeStart.copy(feet).addScaledVector(this.downRay.dir, -0.52)
+        const floor = this.world.castRayAndGetNormal(this.downRay, 0.52, true,
+          RAPIER.QueryFilterFlags.ONLY_FIXED, PLAYER_GROUPS)
+        if (floor && floor.normal.y > 0.7) feet.y += 0.52 - floor.timeOfImpact + 0.012
+        // The articulated hips can rest inside the skin of the larger
+        // standing capsule. Resolve only shallow face overlap before the
+        // ledge sweeps, retaining the physical pose when no path is clear.
+        const brace = leftLocked ? left : right
+        if (brace && Math.abs(brace.normal.y) < 0.25 && brace.standTop !== undefined) {
+          const gap = this.probeDirection.copy(feet).sub(brace.point).dot(brace.normal)
+          if (gap < RADIUS + 0.07 && gap > RADIUS - 0.075) {
+            feet.addScaledVector(brace.normal, RADIUS + 0.07 - gap)
+          }
+        }
+      }
+      const desired = this.hang.move(input, yaw, reelIntent, { position: feet, previousPosition: this.previousPosition, heading: this.heading }, left, right,
+        leftLocked || rightLocked ? this.checkLedgePath : undefined, Number(leftLocked) | (Number(rightLocked) << 1))
       if (desired) {
-        this.resumeCapsule(this.position, false)
+        this.resumeCapsule(feet, false)
         this.hang.accept(this.moveCapsule(desired))
         return true
       }
@@ -564,7 +587,11 @@ export class PlayerController {
     return !hit
   }
 
-  private moveCapsule(desired: RAPIER.Vector) {
+  private moveCapsule(desired: RAPIER.Vector, stepLow = false) {
+    if (stepLow !== this.character.autostepEnabled()) {
+      if (stepLow) this.character.enableAutostep(0.43, 0.27, false)
+      else this.character.disableAutostep()
+    }
     this.character.computeColliderMovement(this.collider, desired, undefined, PLAYER_GROUPS)
     const movement = this.character.computedMovement()
     const position = this.body.translation()

@@ -26,6 +26,13 @@ try {
       },
       [x, y],
     )
+  const pitchGesture = async y => {
+    for (let i = 0; i < 8; i++) {
+      await mouse(0, Math.round(y / 8))
+      await page.evaluate(() => new Promise(requestAnimationFrame))
+    }
+    await page.waitForTimeout(230)
+  }
   const k = page.keyboard
   await page.goto(new URL('lab.html', host).href)
   await status('Standing')
@@ -47,17 +54,17 @@ try {
   await hand('right', 'Free')
   await k.press('r')
   await page.waitForTimeout(400)
-  await mouse(0, -480)
+  await pitchGesture(-480)
   await page.mouse.down()
   await k.down('w')
   await hand('left', 'Grip')
   await k.up('w')
   await k.down('Shift')
-  await mouse(0, 290)
+  await pitchGesture(290)
   await status('Hanging')
   await page.waitForFunction(() => parseFloat(document.querySelector('#aim').textContent.split('Hips ')[1]) > 0.86)
   await k.up('Shift')
-  await mouse(0, -300)
+  await pitchGesture(-300)
   await page.mouse.down({ button: 'right' })
   await hand('right', 'Grip')
   await hand('left', 'Grip')

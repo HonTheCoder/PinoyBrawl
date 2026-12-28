@@ -59,6 +59,9 @@ class Grip {
   surface: SurfaceTarget | null = null
   aimedTarget: GrabbableProp | GrabbableSurface | null = null
   elapsed = 0
+  higherSearch = 0
+  missedAnchor: SurfaceTarget | null = null
+  missedTime = 0
   cooldown = 0
   requiresRelease = false
 
@@ -71,6 +74,9 @@ class Grip {
     this.surface = null
     this.aimedTarget = null
     this.elapsed = 0
+    this.higherSearch = 0
+    this.missedAnchor = null
+    this.missedTime = 0
     this.force.set(0, 0, 0)
     this.state.phase = 'free'
     this.state.target = null
@@ -82,6 +88,11 @@ class Grip {
     this.state.torqueLimited = false
     this.state.liftingHands = 0
     this.torque = 0
+  }
+
+  missed(target: HandTarget) {
+    return this.missedTime > 0 && this.missedAnchor !== null && 'surface' in target
+      && this.missedAnchor.surface === target.surface && this.missedAnchor.point.distanceTo(target.point) < 0.10
   }
 
   break(reason: string, source: ReleaseSource = 'Physics') {
@@ -139,7 +150,7 @@ export class StickyHands {
 
   reachingPoint(button: number) {
     const hand = button === LEFT_GRAB ? this.left : this.right
-    return hand.phase === 'reaching' || (hand.target && 'prop' in hand.target && !hand.obstructed)
+    return hand.phase === 'reaching' || (hand.phase === 'attached' && hand.target && 'prop' in hand.target && !hand.obstructed)
       ? hand.target?.point ?? hand.reachPoint : hand.reachPoint
   }
 
@@ -172,8 +183,16 @@ export class StickyHands {
   }
 
   rejectSurfaceGrips(hands: number) {
-    if ((hands & LEFT_GRAB) && this.leftGrip.surface) this.leftGrip.break('Physical wrist could not reach anchor')
-    if ((hands & RIGHT_GRAB) && this.rightGrip.surface) this.rightGrip.break('Physical wrist could not reach anchor')
+    for (const [mask, grip] of [[LEFT_GRAB, this.leftGrip], [RIGHT_GRAB, this.rightGrip]] as const) {
+      if (!(hands & mask) || !grip.surface) continue
+      // A wrist that never locked can try a new nearby contact while held.
+      // Broken joints and capture interruptions still use the release gate.
+      const missed = grip.surface
+      grip.clear('Physical wrist could not reach anchor', 'Physics')
+      grip.missedAnchor = missed
+      grip.missedTime = 0.9
+      grip.cooldown = tuning.regrabSeconds
+    }
   }
 
   step(input: GrabInput, player: InteractionPose, aim: Vector3Like, reservedHands = 0,
@@ -275,6 +294,7 @@ export class StickyHands {
     carriedProp: GrabbableProp | null, jointedReach?: number) {
     const held = Boolean(input.held & button)
     grip.cooldown = Math.max(0, grip.cooldown - STEP_SECONDS)
+    grip.missedTime = Math.max(0, grip.missedTime - STEP_SECONDS)
     if (!held || (input.released & button)) {
       grip.clear('Mouse button released', 'Input')
       grip.requiresRelease = false
@@ -294,8 +314,12 @@ export class StickyHands {
     }
 
     const prop = this.findTarget(grip, aim, carriedProp)
-    const surface = this.surfaces.size ? this.targeting.surfaceAlong(grip.origin, this.eye, aim, this.surfaces, jointedReach) : null
-    const direct = surface && (!prop || grip.origin.distanceTo(surface.point) < grip.origin.distanceTo(prop.point))
+    let surface = this.surfaces.size ? this.targeting.surfaceAlong(grip.origin, this.eye, aim, this.surfaces, jointedReach, player.position.y) : null
+    if (!surface && held && !prop && !partner.surface && this.surfaces.size) {
+      surface = this.targeting.lowEdge(grip.origin, this.eye, aim, this.surfaces,
+        jointedReach ?? GRAB_REACH_METERS, player.position.y)
+    }
+    const direct = surface && !grip.missed(surface) && (!prop || grip.origin.distanceTo(surface.point) < grip.origin.distanceTo(prop.point))
       ? surface : prop
     const support = held && !partner.state.obstructed ? partner.surface : null
     const candidate = this.reachCandidate(grip, partner, aim, support, direct, jointedReach)
@@ -339,14 +363,44 @@ export class StickyHands {
 
   private reachCandidate(grip: Grip, partner: Grip, aim: Vector3Like, support: SurfaceTarget | null,
     direct: HandTarget | null, jointedReach?: number) {
-    if (!support) return direct
+    if (!support) {
+      grip.higherSearch = 0
+      return direct
+    }
     if (this.aimingUpWall(support, aim)) {
       const higher = this.higherSurface(grip, partner, aim, support, direct, jointedReach)
       if (higher) return higher
+      // Give an upward reach a chance before settling for a same-height
+      // brace, for example when the free shoulder is still swinging up.
       if (jointedReach && (!direct || 'surface' in direct && direct.surface === support.surface
-        && direct.point.y < support.point.y + CLIMB_REACH.minimumRise)) return null
+          && direct.point.y < support.point.y + CLIMB_REACH.minimumRise)) {
+        grip.higherSearch += STEP_SECONDS
+        if (grip.higherSearch < 0.27) return null
+      }
+    } else grip.higherSearch = 0
+    // As the torso dips under one wrist, a steep second ray can land
+    // well below the lip. Probe the same face at the locked hand's height.
+    if (jointedReach && direct && 'surface' in direct && direct.surface === support.surface
+      && support.standTop !== undefined && support.standTop - support.point.y < 0.08
+      && direct.point.y < support.point.y - 0.12 && aim.y < -0.42) {
+      const ray = direct.point.clone().setY(support.point.y).sub(grip.origin)
+      const rim = this.targeting.surfaceAlong(grip.origin, this.eye, ray, this.surfaces, jointedReach)
+      if (rim?.surface === support.surface && !grip.missed(rim) && rim.point.distanceTo(support.point) > 0.22) return rim
     }
-    return direct ?? this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, support, undefined, jointedReach)
+    // When the torso leans against a face the free shoulder can be much
+    // closer than the usual prop standoff. The physical wrist still has
+    // to reach the visible contact before it takes any load.
+    if (direct && ('surface' in direct || grip.origin.distanceTo(direct.point) > 0.21)
+      && (!('surface' in direct) || direct.point.distanceTo(support.point) > 0.22)) return direct
+    const nearby = this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, support, undefined,
+      jointedReach, this.surfaces)
+    if (nearby && !grip.missed(nearby) && nearby.point.distanceTo(support.point) > 0.22) return nearby
+    if (nearby && grip.missed(nearby)) {
+      const lower = this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, support, -0.16,
+        jointedReach, this.surfaces)
+      if (lower && !grip.missed(lower) && lower.point.distanceTo(support.point) > 0.22) return lower
+    }
+    return null
   }
 
   private higherSurface(grip: Grip, partner: Grip, aim: Vector3Like, support: SurfaceTarget,
@@ -355,8 +409,8 @@ export class StickyHands {
       || direct.point.y >= support.point.y + CLIMB_REACH.minimumRise)) return null
     let overheadBlocked = false
     for (const rise of jointedReach ? JOINTED_CLIMB_STEPS : CLIMB_REACH.steps) {
-      const target = this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, support, rise, jointedReach)
-      if (!target) continue
+      const target = this.targeting.adjacentSurface(grip.origin, this.eye, aim, partner.origin, support, rise, jointedReach, this.surfaces)
+      if (!target || grip.missed(target)) continue
       if (!jointedReach) return target
       if (!this.targeting.clearClimbApproach(target)) {
         overheadBlocked = true

@@ -3,18 +3,18 @@ import type { Vector3Like } from 'three'
 import { GRAVITY, STEP_SECONDS } from './playgroundPhysics.ts'
 
 export const WIND = {
-  interval: [15, 25],
+  interval: [20, 20],
   warning: 3,
   duration: [5, 8],
   ramp: 0.85,
-  horizontalAcceleration: 22,
-  upwardAcceleration: 15,
-  downwardAcceleration: 10,
-  playerSpeed: 7,
+  horizontalAcceleration: 30,
+  upwardAcceleration: 18,
+  downwardAcceleration: 14,
+  playerSpeed: 8.5,
   verticalSpeed: 3,
   liftHeight: 1.6,
-  propSpeed: 6,
-  anchorPerHand: 670,
+  propSpeed: 7,
+  anchorPerHand: 850,
   propGripPerHand: 260,
   heavyMass: 28,
 } as const
@@ -137,7 +137,7 @@ export function windVelocityDelta(out: Vector3, acceleration: Vector3Like, veloc
 }
 
 export function propWindAcceleration(out: Vector3, direction: Vector3, mass: number, strength: number) {
-  const magnitude = Math.min(65 / Math.max(0.25, mass), 12)
+  const magnitude = Math.min(88 / Math.max(0.25, mass), 15)
   // Updraft reduces effective weight without sustaining loose props in the air.
   return out.copy(direction).multiplyScalar(magnitude * strength)
     .setY(direction.y * Math.min(-GRAVITY * 0.86, magnitude * strength))

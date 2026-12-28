@@ -31,6 +31,14 @@ try {
   const mouse = ([movementX, movementY]) => page.evaluate(([x, y]) => {
     document.dispatchEvent(new MouseEvent('mousemove', { movementX: x, movementY: y }))
   }, [movementX, movementY])
+  // A deliberate vertical stroke spans several frames. A single burst is
+  // capped by live pointer input and no longer plays back during the hang.
+  const stroke = async pixels => {
+    for (let i = 0; i < 9; i++) {
+      await mouse([0, Math.round(pixels / 9)])
+      await page.evaluate(() => new Promise(requestAnimationFrame))
+    }
+  }
   const hud = fragment => page.waitForFunction(text =>
     document.querySelector('.playground-physics-readout')?.textContent.includes(text), fragment)
   async function play() {
@@ -43,16 +51,16 @@ try {
     anchor: hand.target?.point.toArray(), locked: Boolean(hand.support),
   })))
   await play()
-  await mouse([0, -390])
+  await stroke(-390)
   await page.mouse.down({ button: 'left' })
   await hud('1 physical wrist(s)')
   const anchor = (await grips())[0]
   assert(anchor.locked)
   await input.down('Shift')
-  await mouse([0, 305])
+  await stroke(305)
   await wait(1400)
   await input.up('Shift')
-  await mouse([0, -320])
+  await stroke(-320)
   await page.mouse.down({ button: 'right' })
   await hud('2 physical wrist(s)')
   const pair = await grips()
@@ -92,7 +100,7 @@ try {
   await play()
   await mouse([0, -108])
   await input.press('f')
-  await page.getByText(/Kaldero/, { exact: false }).first().waitFor()
+  await page.locator('.playground-carry').getByText(/Carrying Kaldero/).waitFor()
   await input.press('f')
   await page.getByText(/Dropped with F/).waitFor()
   assert.deepEqual(errors, [])

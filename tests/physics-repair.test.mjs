@@ -3,12 +3,12 @@ import { test } from 'node:test'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { ARM_LIMITS, PlaceholderRig } from '../src/animation/PlaceholderRig.ts'
-import { BOOM, OrbitCamera } from '../src/camera/OrbitCamera.ts'
+import { BOOM, MOUSE_YAW_LEAD, OrbitCamera } from '../src/camera/OrbitCamera.ts'
 import { PlayerController } from '../src/characters/PlayerController.ts'
 import { PropCarry } from '../src/interactions/PropCarry.ts'
 import { PropTargeting } from '../src/interactions/PropTargeting.ts'
 import { StickyHands } from '../src/interactions/StickyHands.ts'
-import { createPhysics, STEP_SECONDS } from '../src/physics/playgroundPhysics.ts'
+import { CAMERA_GROUPS, WORLD_GROUPS, createPhysics, createWorld, STEP_SECONDS } from '../src/physics/playgroundPhysics.ts'
 
 await RAPIER.init()
 
@@ -299,7 +299,7 @@ test('reset while suspended restores kinematic ownership and gates the still-hel
   }
 })
 
-test('actual camera viewing reaches both poles safely across floor and elevated poses', () => {
+test('arms reach both aim poles while the view stays within its pitch limits', () => {
   const { world } = createPhysics()
   try {
     world.step()
@@ -320,7 +320,10 @@ test('actual camera viewing reaches both poles safely across floor and elevated 
           assert(camera.position.y > 0.15)
           assert(orbit.aimDirection(new Vector3()).equals(desired))
         }
-        assert(camera.getWorldDirection(new Vector3()).dot(desired) > 0.999)
+        assert(orbit.aimDirection(new Vector3(), true).dot(desired) > 0.999)
+        const view = camera.getWorldDirection(new Vector3())
+        const degrees = Math.asin(view.y) * 180 / Math.PI
+        assert(direction < 0 ? degrees > 8 && degrees < 11 : degrees > -37 && degrees < -34)
         assert(camera.position.y > 0.15)
       }
     }
@@ -346,4 +349,185 @@ test('shoulder targets sweeping behind the torso keep the displayed arms forward
       assert(point.distanceTo(arm.position) <= ARM_LIMITS.maxReach + 0.001)
     }
   }
+})
+
+test('fast mouse bursts take a bounded view turn and leave no queued full rotations', t => {
+  const world = createWorld()
+  t.after(() => world.free())
+  const camera = new PerspectiveCamera()
+  const orbit = new OrbitCamera()
+  const feet = vector(0, 0, 0)
+  orbit.update(camera, world, feet, STEP_SECONDS)
+  const originalYaw = orbit.yaw
+  orbit.look(NaN, 50)
+  orbit.look(50, Infinity)
+  assert.equal(orbit.yaw, originalYaw)
+  // Several mouse events land before a render frame, as on a slow frame
+  // following a flick. Only the final view direction matters.
+  for (let i = 0; i < 20; i++) orbit.look(Math.PI / .0025, 0)
+  orbit.look(Math.PI / 2 / .0025, 0)
+  const desired = orbit.aimDirection(new Vector3())
+  let turn = 0
+  for (let i = 0; i < 45; i++) {
+    const previous = camera.quaternion.clone()
+    orbit.update(camera, world, feet, STEP_SECONDS)
+    const step = previous.angleTo(camera.quaternion)
+    assert(step <= BOOM.turnRate * STEP_SECONDS + 1e-6)
+    turn += step
+  }
+  assert(camera.getWorldDirection(new Vector3()).dot(desired) > .9999)
+  assert(turn < Math.PI)
+
+  orbit.look(-550, 300)
+  orbit.update(camera, world, feet, STEP_SECONDS)
+  orbit.settleLook()
+  const released = camera.quaternion.clone()
+  for (let i = 0; i < 60; i++) orbit.update(camera, world, feet, STEP_SECONDS)
+  assert(released.angleTo(camera.quaternion) < .00001)
+})
+
+test('walking beneath an awning changes lens clearance without moving the view angles', t => {
+  const world = createWorld()
+  t.after(() => world.free())
+  world.createCollider(RAPIER.ColliderDesc.cuboid(9, .2, 9).setTranslation(0, -.2, 0)
+    .setCollisionGroups(WORLD_GROUPS))
+  world.createCollider(RAPIER.ColliderDesc.cuboid(1.6, .10, 1.8).setTranslation(3.5, 2.14, 0)
+    .setCollisionGroups(WORLD_GROUPS))
+  world.createCollider(RAPIER.ColliderDesc.cuboid(1.6, 1.04, .12).setTranslation(3.5, 1.04, -1.25)
+    .setCollisionGroups(WORLD_GROUPS))
+  world.step()
+  const orbit = new OrbitCamera()
+  const camera = new PerspectiveCamera()
+  const feet = vector(0, 0, 0)
+  orbit.look(0, 235)
+  orbit.update(camera, world, feet, STEP_SECONDS)
+  const initial = camera.quaternion.clone()
+  const probe = new RAPIER.Ball(.17)
+  const fullDistance = orbit.boomDistance
+  let shortest = fullDistance
+  for (let i = 0; i < 180; i++) {
+    feet.x = i < 90 ? i * .063 : (180 - i) * .063
+    orbit.update(camera, world, feet, STEP_SECONDS)
+    assert(initial.angleTo(camera.quaternion) < .00001)
+    assert(!world.intersectionWithShape(camera.position, { x: 0, y: 0, z: 0, w: 1 }, probe, undefined, CAMERA_GROUPS))
+    shortest = Math.min(shortest, orbit.boomDistance)
+  }
+  assert(shortest < fullDistance - 2)
+})
+
+test('looking at a prop leaves the hand relaxed until its grab button is held', t => {
+  const { world, props } = createPhysics()
+  t.after(() => world.free())
+  const crate = props.find(prop => prop.label === 'Center crate')
+  crate.body.setTranslation(vector(0, .5, 1.07), true)
+  world.step()
+  const hands = new StickyHands(world, [crate])
+  const player = { position: vector(0, 0, 0), previousPosition: vector(0, 0, 0), heading: 0 }
+  const aim = heading(0, -.41)
+  hands.step({ held: 0, released: 0, active: true }, player, aim)
+  assert.equal(hands.left.phase, 'ready')
+  assert.equal(hands.reachingPoint(1), null)
+  hands.step({ held: 1, released: 0, active: true }, player, aim)
+  assert(hands.reachingPoint(1))
+  hands.step({ held: 0, released: 1, active: true }, player, aim)
+  assert.equal(hands.reachingPoint(1), null)
+})
+
+test('live mouse bursts cannot reverse yaw, queue spins, or drive the lens into the head', t => {
+  const world = createWorld()
+  t.after(() => world.free())
+  world.createCollider(RAPIER.ColliderDesc.cuboid(12, .15, 12).setTranslation(0, -.15, 0)
+    .setCollisionGroups(WORLD_GROUPS))
+  world.createCollider(RAPIER.ColliderDesc.cuboid(.6, 1.4, .18).setTranslation(0, 1.4, 1.9)
+    .setCollisionGroups(WORLD_GROUPS))
+  world.step()
+  const orbit = new OrbitCamera(), camera = new PerspectiveCamera()
+  const feet = vector(0, 0, 0)
+  const head = vector(0.14, 1.56, -.10)
+  orbit.reset(.7)
+  for (let i = 0; i < 16; i++) orbit.lookPointer(1800, -1000)
+  assert(Math.abs(orbit.yaw - .7) <= MOUSE_YAW_LEAD + 1e-8)
+  orbit.reset(0)
+  orbit.update(camera, world, feet, STEP_SECONDS, head)
+  const start = orbit.controlYaw
+  const rest = camera.quaternion.clone()
+  orbit.lookPointer(1800, -1400)
+  orbit.lookPointer(-1800, 1400)
+  orbit.update(camera, world, feet, STEP_SECONDS, head)
+  assert(rest.angleTo(camera.quaternion) < .00001)
+  assert.equal(orbit.controlYaw, start)
+  let previous = start
+  for (let frame = 0; frame < 46; frame++) {
+    // A 240 Hz mouse can deliver several coalesced deltas per render.
+    for (let event = 0; event < 8; event++) orbit.lookPointer(750, frame % 2 ? 900 : -900)
+    orbit.update(camera, world, feet, STEP_SECONDS, head)
+    assert(orbit.controlYaw <= previous + 1e-8)
+    assert(previous - orbit.controlYaw <= BOOM.turnRate * STEP_SECONDS + 1e-8)
+    assert(Math.abs(orbit.yaw - orbit.controlYaw) <= MOUSE_YAW_LEAD + 1e-8)
+    assert(camera.position.distanceTo(head) >= .63 - 1e-6)
+    previous = orbit.controlYaw
+  }
+  assert(orbit.controlYaw < start - 1)
+  for (let frame = 0; frame < 45; frame++) orbit.update(camera, world, feet, STEP_SECONDS, head)
+  assert(Math.abs(previous - orbit.controlYaw) < 1e-7)
+  const settled = camera.quaternion.clone()
+  for (let frame = 0; frame < 100; frame++) orbit.update(camera, world, feet, STEP_SECONDS, head)
+  assert(settled.angleTo(camera.quaternion) < .001)
+})
+
+test('grounded walking steps up a low curb and respects a taller obstruction', t => {
+  const world = createWorld()
+  t.after(() => world.free())
+  world.createCollider(RAPIER.ColliderDesc.cuboid(5, .2, 8).setTranslation(0, -.2, 0)
+    .setCollisionGroups(WORLD_GROUPS))
+  world.createCollider(RAPIER.ColliderDesc.cuboid(1.6, .11, 2).setTranslation(0, .11, 2.8)
+    .setCollisionGroups(WORLD_GROUPS))
+  world.createCollider(RAPIER.ColliderDesc.cuboid(1.6, .3, .25).setTranslation(0, .52, 3.5)
+    .setCollisionGroups(WORLD_GROUPS))
+  world.step()
+  const player = new PlayerController(world, true, { x: 0, y: .02, z: 0, heading: 0 })
+  const controls = { forward: 1, right: 0, sprint: false, jump: false }
+  for (let i = 0; i < 100; i++) {
+    player.move(controls, 0)
+    world.step()
+    player.capturePosition()
+  }
+  assert(Math.abs(player.position.y - .22) < .025)
+  assert(player.position.z > 2 && player.position.z < 3.24)
+  assert(player.grounded)
+})
+
+test('a free wrist can catch the neighbouring panel while the first wrist carries the body', t => {
+  const world = createWorld()
+  t.after(() => world.free())
+  world.createCollider(RAPIER.ColliderDesc.cuboid(6, .2, 6).setTranslation(0, -.2, 0)
+    .setCollisionGroups(WORLD_GROUPS))
+  const panels = [-.5, .5].map((x, index) => ({
+    label: 'Panel ' + index, kind: 'Wall', climbable: true, probeFaces: true, maxFeetY: 1.76,
+    collider: world.createCollider(RAPIER.ColliderDesc.cuboid(.499, .88, .2)
+      .setTranslation(x, .88, 1.1).setCollisionGroups(WORLD_GROUPS)),
+  }))
+  const player = new PlayerController(world, true, { x: 0, y: .015, z: .28, heading: 0 })
+  const hands = new StickyHands(world, [], panels)
+  const idle = { forward: 0, right: 0, sprint: false, jump: false }
+  const run = (count, held, angle) => {
+    for (let i = 0; i < count; i++) {
+      const reaction = hands.step({ active: true, held, released: 0 }, player, heading(0, angle))
+      player.move(idle, 0, reaction, hands.leftAnchor, hands.rightAnchor, 0, undefined, undefined,
+        [hands.reachingPoint(1), hands.reachingPoint(2)])
+      hands.rejectSurfaceGrips(player.hybrid.readRejectedGrips())
+      world.step()
+      player.capturePosition()
+    }
+  }
+  world.step()
+  run(26, 1, .36)
+  const first = hands.leftAnchor
+  assert.equal(player.supportHands, 1)
+  assert.equal(first.surface, panels[1])
+  run(125, 3, .92)
+  assert.equal(player.supportHands, 3)
+  assert.equal(hands.leftAnchor, first)
+  assert.equal(hands.rightAnchor.surface, panels[0])
+  assert(player.hybrid.wristError() < .01)
 })

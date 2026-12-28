@@ -17,10 +17,10 @@ const V = (x, y, z) => new Vector3(x, y, z)
 const horizontal = V(1, 0, 0)
 const canPush = { ...DEFAULT_WIND, interval: [3.1, 3.1], duration: [5, 5], direction: horizontal }
 
-test('random cycle spans 15–25s between gusts with a warning, smooth ramps, and 3D directions', () => {
+test('configurable random cycle retains its warning, smooth ramps, and 3D directions', () => {
   let seed = 80333
   const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32)
-  const storm = new Windstorm(DEFAULT_WIND, random)
+  const storm = new Windstorm({ ...DEFAULT_WIND, interval: [15, 25] }, random)
   let lastStart = 0, lastWarning = 0, lastStrength = 0, peak = 0, events = 0
   const directions = new Set(), intervals = new Set(), durations = new Set()
   for (let frame = 1; events < 240; frame++) {
@@ -204,4 +204,17 @@ test('updraft lifts and releases the capsule, downdraft remains collidable again
     assert(player.grounded && player.position.y < .05)
     t.diagnostic(JSON.stringify({ sign, high }))
   }
+})
+
+test('Bulalo starts a gust every 20 seconds with three seconds of warning', () => {
+  const storm = new Windstorm(DEFAULT_WIND)
+  const starts = [], warnings = []
+  for (let frame = 1; frame <= 4801; frame++) {
+    const previous = storm.phase
+    storm.step()
+    if (previous !== storm.phase && storm.phase === 'warning') warnings.push(frame * dt)
+    if (previous !== storm.phase && storm.phase === 'gust') starts.push(frame * dt)
+  }
+  assert.deepEqual(starts.map(Math.round), [20, 40, 60, 80])
+  assert(starts.every((time, i) => Math.abs(time - warnings[i] - 3) <= dt + 1e-6))
 })

@@ -5,6 +5,7 @@ import { PlaceholderRig } from '../animation/PlaceholderRig.ts'
 import { OrbitCamera } from '../camera/OrbitCamera.ts'
 import { PlayerController } from '../characters/PlayerController.ts'
 import type { ManualFacing } from '../characters/PlayerController.ts'
+import { wallClimbIntent } from '../characters/SurfaceHang.ts'
 import { LEFT_GRAB, PlaygroundInput, RIGHT_GRAB } from '../input/PlaygroundInput.ts'
 import { PropCarry } from '../interactions/PropCarry.ts'
 import { StickyHands } from '../interactions/StickyHands.ts'
@@ -81,7 +82,7 @@ export async function startPlayground(container: HTMLElement, signal: AbortSigna
     const physicalView = hybrid ? new HybridRagdollView(hybrid) : null
     if (physicalView) view.scene.add(physicalView.root)
     const camera = new OrbitCamera()
-    camera.yaw = player.heading
+    camera.reset(player.heading)
     const settings = menu?.settings
     const grabs = new StickyHands(world, props, surfaces, model?.arms)
     const carry = new PropCarry(world, props, model?.arms)
@@ -95,6 +96,8 @@ export async function startPlayground(container: HTMLElement, signal: AbortSigna
     const leftAim = new AimSample()
     const rightAim = new AimSample()
     const cameraFeet = new Vector3()
+    const headPosition = new Vector3()
+    const cameraHead = model?.root.getObjectByName('draft_head')
     const testImpact = new Vector3()
     const noReaction = new Vector3()
     let testKnockdown = false
@@ -102,8 +105,9 @@ export async function startPlayground(container: HTMLElement, signal: AbortSigna
     const input = new PlaygroundInput(view.renderer.domElement, hud.captureButton,
       (x, y) => {
         const rate = settings?.sensitivity ?? 1
-        camera.look(x * rate, y * rate * (settings?.invertY ? -1 : 1))
+        camera.lookPointer(x * rate, y * rate * (settings?.invertY ? -1 : 1))
       }, active => {
+        if (!active) camera.settleLook()
         hud.setCaptured(active)
         windView?.capture(active)
       }, () => hud.captureError(),
@@ -118,6 +122,7 @@ export async function startPlayground(container: HTMLElement, signal: AbortSigna
     let carryHeading = 0
     let carryPoseWeight = 0
     let controls = input.read(false, false, 0)
+    let climbIntent = 0
 
     // Menu snapshots use the same renderer, lights and assets as gameplay.
     const initial = menu ? props.map(({ body }) => ({ body, at: body.translation(), rotation: body.rotation() })) : []
@@ -197,7 +202,9 @@ export async function startPlayground(container: HTMLElement, signal: AbortSigna
       while (accumulator >= STEP_SECONDS) {
         const grabInput = input.readGrabs(carry.reservedHands)
         const carryInput = input.readCarry()
-        camera.aimDirection(aim)
+        camera.aimDirection(aim, true)
+        const steeringYaw = camera.controlYaw
+        climbIntent = 0
         const impact = testKnockdown ? testImpact.set(aim.x, 0, aim.z).normalize().multiplyScalar(2.6).setY(0.7)
           : player.propImpact()
         testKnockdown = false
@@ -230,13 +237,16 @@ export async function startPlayground(container: HTMLElement, signal: AbortSigna
           const anchored = wasAnchored || validHands !== 0
           if (anchored) input.cancelCarryPress()
           controls = input.read(player.grounded, anchored, validHands)
+          const lockedHands = player.supportHands & validHands
+          climbIntent = controls.shift ? controls.reelIntent
+            : wallClimbIntent(controls, steeringYaw, aim.y, lockedHands, left, right)
           manualFacing.active = acceptsGrips && (grabInput.held & ~carry.reservedHands) !== 0
           manualFacing.pairedMass = grabs.pairedLoadMass
           manualFacing.bearing = grabs.loadBearing(player)
           manualFacing.carrying = Boolean(carry.reservedHands)
           const gust = paused ? noReaction
             : wind?.step(player.position.y, player.supportHands & validHands, grabs.left, grabs.right, carry.state.prop)
-          player.move(controls, camera.yaw, reaction, left, right, controls.reelIntent, limitTravel, manualFacing,
+          player.move(controls, steeringYaw, reaction, left, right, climbIntent, limitTravel, manualFacing,
             [grabs.reachingPoint(LEFT_GRAB), grabs.reachingPoint(RIGHT_GRAB)], gust)
           if (hybrid) grabs.rejectSurfaceGrips(hybrid.readRejectedGrips())
           if (acceptsGrips && hybrid?.mode === 'Falling') grabs.reset(grabInput.held, 'Hands released from hang', 'Player')
@@ -289,14 +299,14 @@ export async function startPlayground(container: HTMLElement, signal: AbortSigna
       rig.root.visible = !!model || !physicalVisible
       cameraFeet.copy(rig.root.position)
       if (!model && recovery && hybrid) cameraFeet.lerp(recovery, hybrid.recoveryBlend)
-      camera.update(view.camera, world, cameraFeet, dt)
+      camera.update(view.camera, world, cameraFeet, dt, cameraHead?.getWorldPosition(headPosition))
       if (wind && windView) {
         if (paused) windView.reset()
         else windView.render(wind.storm, wind.support, view.camera, cameraFeet, dt)
       }
       view.render(now)
       hud.update(now, player, grabs.left, grabs.right, carry.state, camera, rig, model?.animation,
-        controls.shift, controls.reelIntent)
+        controls.shift, climbIntent)
       animationFrame = requestAnimationFrame(frame)
     }
     animationFrame = requestAnimationFrame(frame)

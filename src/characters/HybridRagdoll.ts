@@ -24,15 +24,17 @@ export const HYBRID_TUNING = {
   supportSpan: 0.52,
   loadLever: 0.21,
   catchSlack: 0.018,
-  steeringGain: 13,
+  steeringGain: 15,
   steeringLimit: 14,
   reach: ARM_LENGTH * 2 - 0.026,
   gripLockDistance: 0.055,
+  catchDistance: 0.045,
+  catchSpeed: 3.2,
   wristOffset: 0.045,
   gripLockSpeed: 2.3,
   gripTimeout: 1.4,
   extendedReachTimeout: 2.0,
-  gripLoadRamp: 0.13,
+  gripLoadRamp: 0.11,
   initialGripDistance: 0.075,
   reachImpulse: 3.8,
   reachSpeed: 3.2,
@@ -52,8 +54,8 @@ export const HYBRID_TUNING = {
   legSpring: 1750,
   legDamping: 65,
   legForce: 260,
-  holdSupport: 0.64,
-  pullSupport: 0.87,
+  holdSupport: 0.73,
+  pullSupport: 0.90,
   armSpring: 3600,
   armDamping: 440,
   wallAssistDepth: 0.86,
@@ -122,6 +124,7 @@ export class HybridRagdoll {
   pullAssistance = 0
   elapsed = 0
   recoveryBlend = 0
+  private loadedSide = 0
   landed = false
   private groundHeight = 0
   private active = false
@@ -214,6 +217,7 @@ export class HybridRagdoll {
   begin(mode: 'Hanging' | 'Knockdown', feet: Vector3Like, heading: number, velocity: Vector3Like,
     targets: Grips, lean?: Vector3Like) {
     this.swingInput.setScalar(0)
+    this.loadedSide = 0
     this.landed = false
     this.setPassive(mode === 'Knockdown')
     this.mode = mode
@@ -297,8 +301,18 @@ export class HybridRagdoll {
     let total = 0
     const leftY = this.hands[0].support ? targets[0]!.point.y : -Infinity
     const rightY = this.hands[1].support ? targets[1]!.point.y : -Infinity
-    const highest = Math.max(leftY, rightY)
-    const staggered = count === 2 && Math.abs(leftY - rightY) >= HANG_TUNING.staggeredAnchorHeight
+    let leftShare = Number(this.hands[0].support !== null)
+    if (count === 2) {
+      const difference = leftY - rightY
+      const preferred = 0.5 + 0.5 * Math.sign(difference)
+        * MathUtils.smoothstep(Math.abs(difference), 0.035, HANG_TUNING.staggeredAnchorHeight + 0.06)
+      const leftTime = this.hands[0].lockedTime
+      const rightTime = this.hands[1].lockedTime
+      const transfer = MathUtils.smoothstep(Math.min(leftTime, rightTime), 0, HYBRID_TUNING.gripLoadRamp)
+      const previous = leftTime === rightTime ? 0.5 : Number(leftTime > rightTime)
+      leftShare = MathUtils.lerp(previous, preferred, transfer)
+    }
+    this.loadedSide = MathUtils.damp(this.loadedSide, count ? leftShare * 2 - 1 : 0, 10, STEP_SECONDS)
     for (const hand of this.hands) {
       hand.load = 0
       if (!hand.support || !hand.target) continue
@@ -311,7 +325,7 @@ export class HybridRagdoll {
       hand.length = nextLength
       this.direction.copy(hand.wrist).sub(hand.shoulder)
       const distance = this.direction.length()
-      const weight = staggered ? Number(hand.target.point.y === highest) : 1 / count
+      const weight = hand.side === 1 ? leftShare : 1 - leftShare
       if (distance > hand.length - 0.018 && this.direction.y > 0.028) {
         hand.pull.copy(this.direction).multiplyScalar(1 / distance)
         const normal = hand.target.normal
@@ -348,9 +362,22 @@ export class HybridRagdoll {
     }
     this.pullAssistance = lift ? Math.max(0, verticalSupport + GRAVITY * HANG_TUNING.mass) : 0
 
-    this.swing(input, yaw)
+    this.swing(input, yaw, lift > 0.1)
     this.balance(facing)
-    if (count) this.braceLegs()
+    if (count) {
+      // A low handhold should bend the arms while the legs are planted.
+      // Keep the legs under the hips for the free hand to join the brace.
+      const braced = this.landed && Math.max(leftY, rightY) - this.feet.y < 1.48
+      // Let the trailing leg tuck into a swing while the loaded side
+      // remains extended. The rigid bodies still take the contact load.
+      const velocity = this.pelvis.body.linvel()
+      const swing = Math.min(1, Math.hypot(velocity.x, velocity.z) / 2.1)
+      for (const [index, { knee }] of this.legs.entries()) {
+        const trailing = 0.5 * (1 - this.loadedSide * HALVES[index])
+        knee.configureMotorPosition(0.16 + 0.16 * lift + 0.16 * swing * trailing, braced ? 1900 : 24, braced ? 76 : 4.8)
+      }
+      this.braceLegs()
+    }
   }
 
   fall() {
@@ -415,7 +442,7 @@ export class HybridRagdoll {
   }
 
   readPosition() {
-    if (this.postureActive && this.mode !== 'Hanging') {
+    if (this.postureActive) {
       this.landed = false
       for (const { lower } of this.legs) {
         const foot = lower.body.collider(0)
@@ -572,8 +599,11 @@ export class HybridRagdoll {
   private tryLock(hand: PhysicalHand, tolerance: number, speed = Infinity) {
     if (!hand.target || hand.support) return
     this.point(hand.lower.body, WRIST, hand.wrist)
-    if (hand.wrist.distanceTo(hand.socketPoint) > tolerance
-      || this.scratch.copy(hand.lower.body.velocityAtPoint(hand.wrist)).lengthSq() > speed ** 2) return
+    const gap = hand.wrist.distanceTo(hand.socketPoint)
+    // Catch a wrist that is already at the surface even during a swing.
+    // The original distance and speed gates still apply outside this band.
+    const permittedSpeed = gap <= HYBRID_TUNING.catchDistance ? Math.max(speed, HYBRID_TUNING.catchSpeed) : speed
+    if (gap > tolerance || this.scratch.copy(hand.lower.body.velocityAtPoint(hand.wrist)).lengthSq() > permittedSpeed ** 2) return
     this.point(this.torso.body, hand.socket, hand.shoulder)
     // At a high catch retain the vertical separation. The arm can brace the
     // torso against sag without reeling the player up to an overhead grip.
@@ -594,6 +624,18 @@ export class HybridRagdoll {
     // Route the wrist out to its own side until the elbow can flex, preserving
     // the speed, impulse, reaction and actual contact checks below.
     const down = hand.shoulder.y - hand.wrist.y
+    // Lift a free wrist clear of a low lip before driving it inward. The
+    // actual lock still requires contact with the selected socket.
+    const target = hand.target
+    const lowRim = target?.standTop !== undefined && target.standTop - target.point.y <= 0.08
+      && goal.y < hand.shoulder.y - 0.32
+    if (target && (target.normal.y > 0.98 || lowRim) && goal.y > hand.wrist.y + 0.035) {
+      const above = MathUtils.smoothstep(goal.y - hand.wrist.y, 0.035, 0.20)
+      this.scratch.copy(hand.shoulder).sub(goal).setY(0).normalize()
+      if (lowRim) this.elbowGoal.y += 0.22 * above
+      this.destination.addScaledVector(this.scratch, 0.22 * above)
+      this.destination.y += 0.12 * above
+    }
     if (down > 0.88 && (hand.target ? goal.y > hand.shoulder.y - 0.30 : this.destination.y > hand.shoulder.y + 0.25)) {
       const sweep = MathUtils.smoothstep(down, 0.88, 1.06)
       hand.elbow.configureMotorPosition(1.75, 18, 2.5)
@@ -663,7 +705,7 @@ export class HybridRagdoll {
     this.torso.body.applyTorqueImpulse(this.impulse.negate(), true)
   }
 
-  private swing(input: PlayerInput, yaw: number) {
+  private swing(input: PlayerInput, yaw: number, lifting: boolean) {
     const sin = Math.sin(yaw)
     const cos = Math.cos(yaw)
     const gain = HYBRID_TUNING.steeringGain / Math.max(1, Math.hypot(input.forward, input.right))
@@ -683,11 +725,15 @@ export class HybridRagdoll {
       const lip = hand.target.standTop ?? hand.target.surface.standTop
       const atLip = lip !== undefined && lip - hand.target.point.y <= 0.4
       const clearance = atLip ? 0.49 : 0.40
+      // Forward input requests an ascent in the bracing zone. Leave room
+      // for the wrist and torso instead of pinning the hips to the wall.
+      if ((lifting || atLip) && depth < clearance + 0.12) {
+        this.steering.addScaledVector(normal, -Math.min(0, this.steering.dot(normal)))
+      }
       if (depth < clearance) {
         const approach = this.scratch.copy(v).dot(normal)
         const outward = MathUtils.clamp((clearance - depth) * (atLip ? 90 : 40)
           - approach * (atLip ? 12 : 5), 0, atLip ? 10 : 4)
-        if (atLip) this.steering.addScaledVector(normal, -Math.min(0, this.steering.dot(normal)))
         this.steering.addScaledVector(normal, outward / this.gripCount)
       }
     }
@@ -735,7 +781,11 @@ export class HybridRagdoll {
 
   private balance(facing: number) {
     this.rootRotation.setFromAxisAngle(UP, facing)
-    this.direction.copy(UP).addScaledVector(this.steering, 0.027).normalize()
+    const lean = this.mode === 'Hanging' ? this.loadedSide * 0.13 : 0
+    this.direction.copy(UP).addScaledVector(this.steering, 0.027)
+    this.direction.x += Math.cos(facing) * lean
+    this.direction.z -= Math.sin(facing) * lean
+    this.direction.normalize()
     this.upright(this.torso.body, this.direction, facing, HYBRID_TUNING.torsoBalance,
       HYBRID_TUNING.torsoDamping, 45)
     // Scale the drive with the supported mass, then respect the existing

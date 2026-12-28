@@ -11,6 +11,7 @@ import { BOOM, OrbitCamera } from '../src/camera/OrbitCamera.ts'
 import { LEDGE_TUNING } from '../src/characters/LedgeStep.ts'
 import { HYBRID_TUNING } from '../src/characters/HybridRagdoll.ts'
 import { PlayerController } from '../src/characters/PlayerController.ts'
+import { wallClimbIntent } from '../src/characters/SurfaceHang.ts'
 import { PropCarry } from '../src/interactions/PropCarry.ts'
 import { PropTargeting } from '../src/interactions/PropTargeting.ts'
 import { StickyHands } from '../src/interactions/StickyHands.ts'
@@ -888,6 +889,50 @@ test('Bulalo grips survive strong outward, diagonal, up and down gusts with live
   }
 })
 
+test('Bulalo | the lens follows continuous pointer turns beside the stall, railing and house', async t => {
+  const { world } = await game(t)
+  const probe = new R.Ball(CAMERA_RADIUS - .005)
+  for (const [x, z, heading] of [[0, -4.84, Math.PI], [9.2, 1, east], [6.6, 1, east], [4.65, -7, east]]) {
+    const camera = new PerspectiveCamera(68, 1.86, .04, 90)
+    const orbit = new OrbitCamera()
+    const feet = new Vector3(x, 0, z)
+    const head = new Vector3(x, 1.6, z)
+    const chest = new Vector3(x, 1.18, z)
+    orbit.reset(heading)
+    let stalled = 0
+    let offscreen = 0
+    for (let frame = 0; frame < 320; frame++) {
+      const previous = camera.position.clone()
+      const turning = frame > 2 && frame < 250
+      if (turning) orbit.lookPointer(72, frame % 60 < 30 ? 24 : -24)
+      orbit.update(camera, world, feet, dt, head)
+      camera.updateMatrixWorld()
+      const focus = chest.clone().project(camera)
+      if (focus.z > 1 || Math.abs(focus.x) > 1 || Math.abs(focus.y) > 1) offscreen++
+      if (turning && previous.distanceTo(camera.position) < .0001) stalled++
+      assert(!world.intersectionWithShape(camera.position, new Quaternion(), probe, undefined, PLAYER_GROUPS))
+      assert(camera.position.distanceTo(head) >= .63)
+    }
+    assert.equal(stalled, 0, 'Lens stalled at x=' + x)
+    assert.equal(offscreen, 0, 'Lost framing at x=' + x)
+    // Track the upper torso through rapid vertical reversals at 30 fps.
+    // The close shoulder view can crop the top of the head.
+    orbit.reset(heading)
+    head.y = 1.7
+    const torso = new Vector3(x, 1.34, z)
+    for (let frame = 0; frame < 250; frame++) {
+      const previous = camera.position.clone()
+      if (frame > 2) orbit.lookPointer(800, frame % 60 < 30 ? -420 : 420)
+      orbit.update(camera, world, feet, 1 / 30, head)
+      camera.updateMatrixWorld()
+      const focus = torso.clone().project(camera)
+      assert(focus.z < 1 && Math.abs(focus.x) <= 1 && Math.abs(focus.y) <= 1,
+        JSON.stringify({ x, frame, focus }))
+      if (frame > 2) assert(previous.distanceTo(camera.position) > .0001)
+    }
+  }
+})
+
 test('Bulalo camera returns to the requested orbit after pillars and awnings block the lens', async t => {
   const { world } = await game(t)
   const lens = new R.Ball(CAMERA_RADIUS)
@@ -924,5 +969,125 @@ test('Bulalo camera returns to the requested orbit after pillars and awnings blo
     assert(toPlayer.length() >= 3 && alignment > .998,
       JSON.stringify({ x, z, startYaw, alignment, position: view.position.toArray() }))
     t.diagnostic(JSON.stringify({ x, z, maxTravel, alignment }))
+  }
+})
+
+test('Bulalo | W and looking down pull on locked wrists, allow a higher regrip and finish clear ledges', async t => {
+  const forward = { ...idle, forward: 1 }
+  const facade = await game(t, { x: 4.65, y: .001, z: -7, heading: east })
+  const step = (game, count, buttons, pitch, yaw) => {
+    for (let i = 0; i < count; i++) {
+      const { player, hands } = game
+      const pull = wallClimbIntent(forward, yaw, pitch, player.supportHands, hands.leftAnchor, hands.rightAnchor)
+      game.tick(buttons, pitch, yaw, forward, emptyF, pull)
+    }
+  }
+  facade.run(16, 1, .61)
+  const left = facade.hands.leftAnchor.point.clone()
+  const start = facade.player.position.y
+  step(facade, 105, 1, -.6, east)
+  assert(facade.player.position.y - start > .27)
+  assert(facade.hands.leftAnchor.point.equals(left))
+  step(facade, 65, 3, .61, east)
+  assert.equal(facade.player.supportHands, 3)
+  assert(facade.hands.rightAnchor.point.y > left.y + .16)
+  const handoff = facade.player.position.y
+  step(facade, 100, 3, -.6, east)
+  assert(facade.player.position.y > handoff + .2)
+  assert(facade.body.wristError() < .015)
+  assert.equal(wallClimbIntent(idle, east, -.6, 3, facade.hands.leftAnchor, facade.hands.rightAnchor), 0)
+  assert.equal(wallClimbIntent(forward, -east, -.6, 3, facade.hands.leftAnchor, facade.hands.rightAnchor), 0)
+  assert.equal(wallClimbIntent(forward, east, -.6, 0, facade.hands.leftAnchor, facade.hands.rightAnchor), 0)
+
+  const lip = await game(t, { x: -5.9, y: .001, z: 0, heading: -east })
+  lip.run(20, 3, -.876)
+  assert.equal(lip.player.supportHands, 3)
+  step(lip, 170, 3, -.6, -east)
+  assert.equal(lip.player.hang.ledgePhase, 'Standing')
+  assert(Math.abs(lip.player.position.y - .4) < .02)
+})
+
+test('Bulalo terrace can be climbed from one low handhold with W and look down', async t => {
+  const { body, hands, player, run, tick } = await game(t, { x: -5.9, y: .001, z: 0, heading: -east })
+  run(22, 1, -.876)
+  const anchor = hands.leftAnchor
+  assert(anchor)
+  assert.equal(body.supportHands, 1)
+  assert.equal(hands.rightAnchor, null)
+  const forward = { ...idle, forward: 1 }
+  for (let frame = 0; frame < 175; frame++) {
+    const pull = wallClimbIntent(forward, -east, -.62, player.supportHands, hands.leftAnchor, hands.rightAnchor)
+    tick(1, -.62, -east, forward, emptyF, pull)
+  }
+  assert.equal(hands.leftAnchor, anchor)
+  assert.equal(player.hang.ledgePhase, 'Standing')
+  assert(Math.abs(player.position.y - .4) < .02)
+})
+
+test('Bulalo | a held second wrist joins the low terrace rim and narrow perimeter before climbing', async t => {
+  for (const [x, z, heading, pitch, top] of [[-5.9, 0, -east, -.88, .4], [9.1, 1, east, .07, 1.35]]) {
+    const { player, hands, run, tick } = await game(t, { x, y: .001, z, heading })
+    run(21, 1, pitch)
+    const first = hands.leftAnchor
+    assert.equal(player.supportHands, 1)
+    run(110, 3, pitch)
+    assert.equal(hands.leftAnchor, first)
+    assert.equal(player.supportHands, 3)
+    assert(Math.abs(hands.rightAnchor.point.y - top) < .2)
+    const forward = { ...idle, forward: 1 }
+    for (let frame = 0; frame < 185; frame++) {
+      const pull = wallClimbIntent(forward, heading, -.6, player.supportHands, hands.leftAnchor, hands.rightAnchor)
+      tick(3, -.6, heading, forward, emptyF, pull)
+    }
+    assert.equal(player.hang.ledgePhase, 'Standing')
+    assert(Math.abs(player.position.y - top) < .03)
+  }
+})
+
+test('Bulalo | walking into the terrace steps up, and a running grab finds both sides of the perimeter lip', async t => {
+  const terrace = await game(t, { x: -4.7, y: .001, z: 0, heading: -east })
+  const forward = { ...idle, forward: 1 }
+  terrace.run(76, 0, -.3, -east, forward)
+  assert(terrace.player.grounded && Math.abs(terrace.player.position.y - .4) < .025)
+  const { player, tick, hands } = await game(t, { x: 8, y: .001, z: 1, heading: east })
+  let single = false
+  let paired = false
+  for (let frame = 0; frame < 310; frame++) {
+    const buttons = frame < 31 ? 0 : frame < 56 ? 1 : 3
+    const pitch = frame < 94 ? -.32 : -.65
+    const pull = wallClimbIntent(forward, east, pitch, player.supportHands, hands.leftAnchor, hands.rightAnchor)
+    tick(buttons, pitch, east, forward, emptyF, pull)
+    if (player.supportHands === 1) single = true
+    if (player.supportHands === 3) paired = true
+  }
+  assert(single && paired)
+  assert.equal(player.hang.ledgePhase, 'Standing')
+  assert(Math.abs(player.position.y - 1.35) < .03)
+})
+
+test('Bulalo | reversing the mouse during a moving orbit clears both sides of the house and railing', async t => {
+  const { world } = await game(t)
+  const probe = new R.Ball(CAMERA_RADIUS - .005)
+  for (const [x, z] of [[4.65, -7], [6.6, 1]]) {
+    const orbit = new OrbitCamera()
+    const camera = new PerspectiveCamera(68, 1.86, .04, 90)
+    orbit.reset(east)
+    const feet = new Vector3(), head = new Vector3()
+    for (let frame = 0; frame < 415; frame++) {
+      const time = frame * dt
+      feet.set(x + .19 * Math.sin(3 * time), Math.max(0, Math.sin(1.8 * time)) * .92, z + .31 * Math.cos(2 * time))
+      head.set(feet.x + .14 * Math.sin(5 * time), feet.y + 1.58 + .19 * Math.sin(time * 6), feet.z + .09 * Math.cos(5 * time))
+      const old = camera.position.clone()
+      if (frame > 2) orbit.lookPointer(frame % 83 < 50 ? 135 : -260, frame % 64 < 30 ? 70 : -93)
+      orbit.update(camera, world, feet, dt, head)
+      camera.updateMatrixWorld()
+      assert(!world.intersectionWithShape(camera.position, new Quaternion(), probe, undefined, PLAYER_GROUPS))
+      assert(camera.position.distanceTo(head) >= .63)
+      if (frame > 2) {
+        assert(camera.position.distanceTo(old) > .0001)
+        const chest = feet.clone().setY(feet.y + 1.28).project(camera)
+        assert(chest.z < 1 && Math.abs(chest.x) <= 1 && Math.abs(chest.y) <= 1, JSON.stringify({ x, frame, chest }))
+      }
+    }
   }
 })

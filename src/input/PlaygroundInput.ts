@@ -91,7 +91,8 @@ export class PlaygroundInput {
     document.addEventListener('pointerlockchange', this.syncCapture, options)
     document.addEventListener('pointerlockerror', onCaptureError, options)
     document.addEventListener('mousemove', (event) => {
-      if (document.pointerLockElement !== canvas) return
+      if (document.pointerLockElement !== canvas
+        || !Number.isFinite(event.movementX) || !Number.isFinite(event.movementY)) return
       onLook(event.movementX, event.movementY)
       if (!(this.support & this.grabHeld) || !this.shiftHeld || !event.movementY) return
       // Positive reel pays out line. Reversing direction cancels the previous stroke.

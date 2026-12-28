@@ -161,11 +161,15 @@ export class HumanoidRig {
     const forward = (acceleration.x * sin + acceleration.z * cos) / 26
     const side = (acceleration.x * cos - acceleration.z * sin) / 26
     const running = MathUtils.smoothstep(speed, 0.3, 5.8) * (1 - this.airborne)
-    const shift = Math.sin(this.actions[2].time * 2 * Math.PI / 0.5) * running
+    const stride = 1 - this.airborne
+    const jog = MathUtils.smoothstep(speed, 3.5, 5.8)
+    const walking = MathUtils.smoothstep(speed, 0.15, 2.8) * (1 - jog) * stride
+    const shift = Math.sin(this.actions[1].time * 2 * Math.PI / 0.96) * walking * 0.74
+      + Math.sin(this.actions[2].time * 2 * Math.PI / 0.5) * running * jog
     this.load = MathUtils.damp(this.load, MathUtils.smoothstep(mass, 0, 60), 8, dt)
     this.lag = MathUtils.damp(MathUtils.clamp(this.lag - turn, -0.38, 0.38), 0, 9, dt)
     this.roll = MathUtils.damp(this.roll, -side * 0.15 + shift * 0.065, 10, dt)
-    this.lean = MathUtils.damp(this.lean, forward * 0.18 + running * 0.055 - this.load * 0.11, 12, dt)
+    this.lean = MathUtils.damp(this.lean, forward * 0.18 + running * 0.055 + walking * 0.036 - this.load * 0.11, 12, dt)
     this.compression = MathUtils.damp(this.compression, landing, 22, dt)
     this.armLag = MathUtils.damp(this.armLag, this.lean, 7, dt)
     this.headLag = MathUtils.damp(this.headLag, this.lean, 5, dt)
@@ -185,7 +189,7 @@ export class HumanoidRig {
     this.head.rotateZ(-0.55 * this.roll)
     this.head.rotateY(-0.20 * this.lag)
     for (const arm of this.limbs) {
-      arm.upper.rotateX(this.armLag - this.lean * 1.75 + arm.sign * this.lag * 0.38)
+      arm.upper.rotateX(this.armLag - this.lean * 1.75 + arm.sign * (this.lag * 0.38 + shift * 0.07))
       arm.upper.rotateZ(-this.roll * 0.7)
       const bend = this.compression * 0.53 + this.load * 0.17
       // Stagger the knees as weight shifts over the lip. Cancel the

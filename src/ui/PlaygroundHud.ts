@@ -67,7 +67,8 @@ export class PlaygroundHud {
         <span><kbd>WASD</kbd> Move</span>
         <span><kbd>Mouse</kbd> Look</span>
         <span><kbd>Shift</kbd> Sprint</span>
-        <span><kbd>Shift + drag ↓ / ↑</kbd> Pull up / lower</span>
+        <span><kbd>W + look down</kbd> Pull up while gripping</span>
+        <span><kbd>Shift + drag ↓ / ↑</kbd> Manual pull / lower</span>
         <span><kbd>Space</kbd> Jump</span>
         <span><kbd>Hold LMB / RMB</kbd> Left / right grab</span>
         <span><kbd>F</kbd> Pick up / drop · hold to charge</span>
@@ -142,7 +143,7 @@ export class PlaygroundHud {
     const anchorTension = hang.count ? hang.tension / hang.count : 0
     const anchored = player.supportHands !== 0
     const direction = reelIntent < 0 ? 'Pull up' : reelIntent > 0 ? 'Lower' : 'Pull ready'
-    const mode = hang.ledgePhase ? 'Deck transfer' : anchored ? shift ? direction : 'Free look'
+    const mode = hang.ledgePhase ? 'Deck transfer' : anchored ? shift || reelIntent ? direction : 'Free look'
       : physical ? physical.mode : player.sprinting ? 'Sprint' : carry.prop ? 'Carry' : 'Move'
     const support = anchored ? 'Fixed' : hang.count ? 'Reaching / deck'
       : carry.prop || [leftHand, rightHand].some(hand => hand.phase === 'attached' && hand.target && 'prop' in hand.target)

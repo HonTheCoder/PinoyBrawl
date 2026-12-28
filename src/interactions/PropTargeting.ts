@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat'
-import { Vector3 } from 'three'
+import { MathUtils, Vector3 } from 'three'
 import type { Vector3Like } from 'three'
 import { GRAB_QUERY_GROUPS } from '../physics/playgroundPhysics.ts'
 import type { GrabbableProp, GrabbableSurface } from '../physics/playgroundPhysics.ts'
@@ -101,16 +101,23 @@ export class PropTargeting {
       GRAB_QUERY_GROUPS, merged ? undefined : prop.collider, 'body' in prop ? prop.body : undefined)
   }
 
-  private contact(surface: GrabbableSurface, point: Vector3, normal: Vector3): SurfaceTarget | null {
-    if (normal.y > 0.98 || normal.lengthSq() < 0.9) return null
+  private contact(surface: GrabbableSurface, point: Vector3, normal: Vector3, feetY?: number): SurfaceTarget | null {
+    if (normal.lengthSq() < 0.9) return null
     const target: SurfaceTarget = { surface, point, normal }
+    if (normal.y > 0.98) {
+      // Let a hand catch the top of a low obstacle, keeping the ground
+      // and broad floor surfaces below the player out of the grab set.
+      if (!surface.climbable || feetY === undefined || point.y - feetY < 0.16 || point.y - feetY > 0.7) return null
+      target.standTop = point.y
+      return target
+    }
     if (surface.probeFaces && Math.abs(normal.y) < 0.25) {
       // Only a nearby walkable lip on this actual face may start a ledge transfer.
       // LedgeStep still sweeps the whole capsule and checks the destination.
       const start = point.clone().addScaledVector(normal, -0.085)
-      start.y += 0.43
+      start.y += 0.72
       const top = this.world.castRayAndGetNormal(new RAPIER.Ray(start, { x: 0, y: -1, z: 0 }),
-        0.445, true, RAPIER.QueryFilterFlags.ONLY_FIXED, GRAB_QUERY_GROUPS)
+        0.735, true, RAPIER.QueryFilterFlags.ONLY_FIXED, GRAB_QUERY_GROUPS)
       if (top?.collider.handle === surface.collider.handle && top.normal.y > 0.96) {
         target.standTop = start.y - top.timeOfImpact
       }
@@ -119,7 +126,7 @@ export class PropTargeting {
   }
 
   surfaceAlong(origin: Vector3, eye: Vector3, aim: Vector3Like, surfaces: ReadonlyMap<number, GrabbableSurface>,
-    reach = GRAB_REACH_METERS) {
+    reach = GRAB_REACH_METERS, feetY?: number): SurfaceTarget | null {
     this.ray.origin = origin
     this.ray.dir = this.direction.copy(aim).normalize()
     const hit = this.world.castRayAndGetNormal(this.ray, reach, true,
@@ -131,11 +138,37 @@ export class PropTargeting {
     const normal = new Vector3().copy(hit.normal)
     if (this.direction.copy(eye).sub(point).dot(normal) < -SURFACE_SIDE_TOLERANCE
       || !this.visible(eye, point, surface)) return null
-    return this.contact(surface, point, normal)
+    const grip = this.contact(surface, point, normal, feetY)
+    if (grip && feetY !== undefined && grip.standTop !== undefined && grip.standTop - feetY <= 1.52
+      && Math.abs(normal.y) < 0.25 && grip.standTop - point.y > 0.08 && grip.standTop - point.y < 0.7) {
+      const rim = point.clone().setY(grip.standTop - 0.045)
+      const candidate = this.surfaceAlong(origin, eye, rim.sub(origin), surfaces, reach)
+      if (candidate?.surface === surface && candidate.normal.dot(normal) > 0.94) return candidate
+    }
+    return grip
+  }
+
+  // A steep downward aim often hits the ground just in front of a step.
+  // Search the near edge within a small fan and verify the wrist's real
+  // line of sight. Keep a prop or a direct hand contact ahead of this aid.
+  lowEdge(origin: Vector3, eye: Vector3, aim: Vector3Like, surfaces: ReadonlyMap<number, GrabbableSurface>,
+    reach: number, feetY: number) {
+    if (aim.y > -0.42) return null
+    const horizontal = Math.hypot(aim.x, aim.z)
+    if (horizontal < 0.01) return null
+    for (const slope of [-0.80, -0.86, -0.91, -0.94]) {
+      if (Math.abs(Math.asin(slope) - Math.asin(MathUtils.clamp(aim.y, -1, 1))) > 0.48) continue
+      const scale = Math.sqrt(1 - slope * slope) / horizontal
+      const ray = this.approach.set(aim.x * scale, slope, aim.z * scale)
+      const edge = this.surfaceAlong(origin, eye, ray, surfaces, reach, feetY)
+      if (edge?.surface.climbable && edge.standTop !== undefined && edge.standTop - feetY <= 0.70
+        && edge.point.y >= edge.standTop - 0.22) return edge
+    }
+    return null
   }
 
   adjacentSurface(origin: Vector3, eye: Vector3, aim: Vector3Like, partnerOrigin: Vector3, partner: SurfaceTarget,
-    rise?: number, reach = GRAB_REACH_METERS) {
+    rise?: number, reach = GRAB_REACH_METERS, surfaces?: ReadonlyMap<number, GrabbableSurface>) {
     const { surface, normal } = partner
     if (!validSurface(surface) || normal.dot(aim) > 0.15) return null
     const adjacent = new Vector3().copy(origin).sub(partnerOrigin)
@@ -146,19 +179,30 @@ export class PropTargeting {
       adjacent.addScaledVector(tangent, (0.03 - adjacent.dot(normal)) / tangent.lengthSq())
     }
     adjacent.add(partner.point)
+    // Look across a seam only after the existing face probe fails.
+    const seam = () => {
+      if (!surfaces) return null
+      const direction = adjacent.clone().addScaledVector(normal, -0.06).sub(origin)
+      const hit = this.surfaceAlong(origin, eye, direction, surfaces, reach)
+      return hit && hit.surface !== surface && hit.normal.dot(normal) > 0.9
+        && Math.abs(hit.point.clone().sub(partner.point).dot(normal)) < 0.045
+        && (rise === undefined || hit.point.y >= partner.point.y + rise - 0.035)
+        && hit.point.distanceTo(partner.point) >= 0.22 ? hit : null
+    }
     const projected = surface.collider.projectPoint(adjacent, false)?.point
-    if (!projected) return null
+    if (!projected) return seam()
     const point = new Vector3().copy(projected)
     if ((rise !== undefined && point.y < partner.point.y + rise - 0.035)
       || Math.abs(this.direction.copy(point).sub(partner.point).dot(normal)) > 0.04
       || this.direction.copy(origin).sub(point).dot(normal) < -SURFACE_SIDE_TOLERANCE
       || this.direction.copy(eye).sub(point).dot(normal) < -SURFACE_SIDE_TOLERANCE
       || origin.distanceTo(point) > reach
-      || !this.visible(origin, point, surface) || !this.visible(eye, point, surface)) return null
+      || !this.visible(origin, point, surface) || !this.visible(eye, point, surface)) return seam()
+    if (normal.y > 0.98 && partner.standTop !== undefined) return { surface, point, normal, standTop: partner.standTop }
     if (surface.probeFaces) {
       const hit = this.surfaceAlong(origin, eye, this.direction.copy(point).sub(origin),
         new Map([[surface.collider.handle, surface]]), reach)
-      return hit && hit.point.distanceTo(point) < 0.025 && hit.normal.dot(normal) > 0.9 ? hit : null
+      return hit && hit.point.distanceTo(point) < 0.025 && hit.normal.dot(normal) > 0.9 ? hit : seam()
     }
     return this.contact(surface, point, normal)
   }

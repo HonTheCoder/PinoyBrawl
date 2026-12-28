@@ -11,7 +11,8 @@ Development routes use **Click to play**. Open `/?scene=playground` for the orig
 | WASD | Move relative to the camera |
 | Mouse | Orbit freely and aim free hands. Fixed grips stay put. |
 | Shift | Sprint while grounded and moving without a support grip |
-| Shift + drag down / up | Pull up / lower while anchored. Keep Shift held for the stroke. |
+| W + look down | Pull up while moving into a wall supported by a locked hand |
+| Shift + drag down / up | Manually pull up / lower while anchored. Hold Shift through the stroke. |
 | Space | Jump during normal movement. Suspended jumps are discarded. |
 | Hold left mouse button | Reach and grab with the left hand |
 | Hold right mouse button | Reach and grab with the right hand |
@@ -27,9 +28,9 @@ Tap F with both hands free to pick up a nearby prop in front of the character. A
 
 To hang, aim at a grippable surface and keep the mouse button held until the hand locks. Use WASD to swing. Orbit freely to plan the next reach. Hold Shift and drag down to pull up or drag up to lower. Release Shift to stop the stroke. Gravity and momentum still act on the body.
 
-For an alternating climb, pull up on one grip. Release Shift, aim higher along the wall and press the other mouse button. Wait for the new wrist to lock before releasing the supporting hand. Repeat on the opposite side. Releasing the final hand while airborne lets the player fall. A movable prop alone cannot support a climb.
+For an alternating climb, look up and hold one mouse button until the wrist locks. Hold W into the wall and look down to pull your body up. Look higher and hold the other mouse button. Wait for the new wrist to lock before releasing the first. Repeat on the opposite side. Releasing the final hand while airborne lets the player fall.
 
-To stand on a platform, secure both hands near the top edge on the same face. Move toward the face with WASD and drag down with Shift held. The capsule checks for room to rise and land. Once standing, release both grips to walk normally.
+Walk into a low fixed curb to step up. On a low ledge, one locked hand is enough to pull over the lip. Use both hands near the top of a taller platform. Hold W toward the face and look down, or use a downward Shift drag while moving into it. The capsule checks for room to rise and land. Release the grips after standing.
 
 Hold F for at least 0.2 s to throw on release. Full charge takes 1.5 s. The development HUD shows grip state, the carried prop and its weight class, and throw charge and readiness.
 

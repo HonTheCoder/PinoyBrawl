@@ -35,6 +35,21 @@ export const HANG_TUNING = {
   upperHandLoadHeight: 0.40,
 } as const
 
+// Lean into a held wall and look down to pull with the locked wrists.
+// Shift drag remains an explicit override, including controlled lowering.
+export function wallClimbIntent(input: PlayerInput, yaw: number, aimY: number, lockedHands: number,
+  left: SurfaceTarget | null, right: SurfaceTarget | null) {
+  if (!(lockedHands && input.forward > 0.25 && aimY < -0.16)) return 0
+  const length = Math.max(1, Math.hypot(input.forward, input.right))
+  const x = (input.forward * Math.sin(yaw) - input.right * Math.cos(yaw)) / length
+  const z = (input.forward * Math.cos(yaw) + input.right * Math.sin(yaw)) / length
+  const facingWall = (anchor: SurfaceTarget | null) => anchor?.surface.climbable
+    && (anchor.normal.y > 0.98 && anchor.standTop !== undefined
+      || Math.abs(anchor.normal.y) < 0.82 && x * anchor.normal.x + z * anchor.normal.z < -0.47)
+  if (!((lockedHands & 1 && facingWall(left)) || (lockedHands & 2 && facingWall(right)))) return 0
+  return -MathUtils.smoothstep(-aimY, 0.16, 0.48)
+}
+
 class Line {
   target: SurfaceTarget | null = null
   length = 1
@@ -73,11 +88,12 @@ export class SurfaceHang {
   get loadBias() { return (this.left.load - this.right.load) / Math.max(1, this.left.load + this.right.load) }
 
   move(input: PlayerInput, yaw: number, reelIntent: number, pose: InteractionPose,
-    left: SurfaceTarget | null, right: SurfaceTarget | null, checkLedgePath?: CheckLedgePath) {
+    left: SurfaceTarget | null, right: SurfaceTarget | null, checkLedgePath?: CheckLedgePath, lockedHands = 3) {
     this.setLine(this.left, left, pose)
     this.setLine(this.right, right, pose)
     this.count = Number(Boolean(left)) + Number(Boolean(right))
-    const step = this.ledge.move(input, yaw, reelIntent, pose.position, left, right, checkLedgePath)
+    const step = this.ledge.move(input, yaw, reelIntent, pose.position,
+      lockedHands & 1 ? left : null, lockedHands & 2 ? right : null, checkLedgePath)
     if (step) {
       this.left.load = 0
       this.right.load = 0

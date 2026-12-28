@@ -22,12 +22,14 @@ async function start() {
   court.scene.add(asset.scene)
   const camera = new OrbitCamera()
   const feet = new Vector3()
+  const head = new Vector3()
   const signal = lifetime.signal
   const input = new PlaygroundInput(
     court.renderer.domElement,
     capture,
-    (x, y) => camera.look(x, y),
+    (x, y) => camera.lookPointer(x, y),
     (active) => {
+      if (!active) camera.settleLook()
       capture.hidden = active
       capture.textContent = 'Resume lab'
       guide.hidden = active
@@ -66,7 +68,7 @@ async function start() {
       court.capture()
       body.step({
         ...controls,
-        yaw: camera.yaw,
+        yaw: camera.controlYaw,
         pitch: camera.aimPitch,
         held: grab.active ? grab.held : 0,
         released: grab.released,
@@ -78,7 +80,8 @@ async function start() {
     skin.update(debt / dt)
     feet.lerpVectors(body.pelvis.previous, body.pelvis.body.translation(), debt / dt)
     feet.y -= dimensions.hips
-    camera.update(court.camera, body.world, feet, elapsed)
+    head.lerpVectors(body.head.previous, body.head.body.translation(), debt / dt)
+    camera.update(court.camera, body.world, feet, elapsed, head)
     court.render(debt / dt)
     const status = body.support
       ? body.grounded
