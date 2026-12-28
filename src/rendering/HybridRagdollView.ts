@@ -17,6 +17,11 @@ export class HybridRagdollView {
   private readonly standRotation = new Quaternion()
   private readonly standPosition = new Vector3()
   private ledgeTime = 0
+  get ledgeBlend() { return 1 - MathUtils.smoothstep(this.ledgeTime, 0, LEDGE_BLEND_SECONDS) }
+
+  pose(name: string) {
+    return this.root.getObjectByName(name)!
+  }
 
   constructor(body: HybridRagdoll) {
     this.root.name = 'HybridRagdoll'
@@ -35,7 +40,7 @@ export class HybridRagdollView {
   }
 
   update(enabled: boolean, alpha: number, heading: number, dt: number, feet: Vector3Like | null, blend: number,
-    ledgeFeet: Vector3Like | null) {
+    ledgeFeet: Vector3Like | null, skin = false) {
     if (enabled) this.ledgeTime = LEDGE_BLEND_SECONDS
     else if (ledgeFeet) this.ledgeTime = Math.max(0, this.ledgeTime - dt)
     else this.ledgeTime = 0
@@ -44,14 +49,16 @@ export class HybridRagdollView {
     if (!enabled) {
       feet = ledgeFeet
       alpha = 1
-      blend = 1 - MathUtils.smoothstep(this.ledgeTime, 0, LEDGE_BLEND_SECONDS)
+      blend = this.ledgeBlend
     }
     this.standRotation.setFromAxisAngle(UP, heading)
     for (let i = 0; i < this.parts.length; i += 1) {
       const { part, mesh } = this.parts[i]
       mesh.position.copy(part.previous).lerp(part.body.translation(), alpha)
       mesh.quaternion.copy(part.previousRotation).slerp(this.rotation.copy(part.body.rotation()), alpha)
-      if (feet) {
+      // The GLB blends the real pose into authored animation. Blending
+      // here too would send its 0.57 m hips via the proxy's 0.78 m hips.
+      if (feet && !skin) {
         this.standPosition.fromArray(STAND[i]).applyQuaternion(this.standRotation).add(feet)
         mesh.position.lerp(this.standPosition, blend)
         mesh.quaternion.slerp(this.standRotation, blend)

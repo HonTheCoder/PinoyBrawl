@@ -19,16 +19,15 @@ export const ARM_LIMITS = {
   maxRise: 0.96,
   maxDrop: 0.9,
   minReach: 0.12,
-  maxReach: 1.12,
+  maxReach: ARM_LENGTH,
   softZone: MathUtils.degToRad(8),
   angleDamping: 15,
   angularSpeed: 8,
-  lengthDamping: 18,
   releaseDamping: 16,
 } as const
 
 const reachPose = () => ({
-  aim: new Quaternion(), yaw: 0, pitch: -ARM_LIMITS.downPitch, length: ARM_LENGTH,
+  aim: new Quaternion(), yaw: 0, pitch: -ARM_LIMITS.downPitch,
   blend: 0, limited: false,
 })
 
@@ -190,11 +189,11 @@ export class PlaceholderRig {
   }
 
   poseHands(dt: number, left: Vector3 | null, right: Vector3 | null) {
-    this.poseArm(this.leftArm, this.leftHand, this.leftReach, left, 1, dt)
-    this.poseArm(this.rightArm, this.rightHand, this.rightReach, right, -1, dt)
+    this.poseArm(this.leftArm, this.leftReach, left, 1, dt)
+    this.poseArm(this.rightArm, this.rightReach, right, -1, dt)
   }
 
-  private poseArm(arm: Group, hand: Group, reach: ReturnType<typeof reachPose>,
+  private poseArm(arm: Group, reach: ReturnType<typeof reachPose>,
     target: Vector3 | null, side: number, dt: number) {
     if (target) {
       const direction = this.torso.worldToLocal(this.direction.copy(target)).sub(arm.position)
@@ -204,34 +203,24 @@ export class PlaceholderRig {
       const pitch = Math.atan2(direction.y, Math.hypot(direction.x, direction.z))
       const targetYaw = softLimit(yaw, -ARM_LIMITS.inwardYaw, ARM_LIMITS.outwardYaw)
       const targetPitch = softLimit(pitch, -ARM_LIMITS.downPitch, ARM_LIMITS.upPitch)
-      const targetLength = MathUtils.clamp(length, ARM_LIMITS.minReach, ARM_LIMITS.maxReach)
       reach.limited = direction.z < 0 || Math.abs(targetYaw - yaw) > 0.005 || Math.abs(targetPitch - pitch) > 0.005
         || length > ARM_LIMITS.maxReach || direction.y > ARM_LIMITS.maxRise || direction.y < -ARM_LIMITS.maxDrop
       const maxTurn = ARM_LIMITS.angularSpeed * dt
       const blend = 1 - Math.exp(-ARM_LIMITS.angleDamping * dt)
       reach.yaw += MathUtils.clamp((targetYaw - reach.yaw) * blend, -maxTurn, maxTurn)
       reach.pitch += MathUtils.clamp((targetPitch - reach.pitch) * blend, -maxTurn, maxTurn)
-      reach.length = MathUtils.damp(reach.length, targetLength, ARM_LIMITS.lengthDamping, dt)
       const elevation = Math.sin(reach.pitch)
-      const verticalLimit = elevation > 0 ? ARM_LIMITS.maxRise : ARM_LIMITS.maxDrop
-      const allowedLength = Math.min(reach.length, verticalLimit / Math.max(0.001, Math.abs(elevation)))
       const horizontal = Math.cos(reach.pitch)
       direction.set(side * Math.sin(reach.yaw) * horizontal, elevation, Math.cos(reach.yaw) * horizontal)
       reach.aim.setFromUnitVectors(ARM_DOWN, direction)
       reach.blend = 1
       arm.quaternion.copy(reach.aim)
-      arm.scale.y = allowedLength / ARM_LENGTH
     } else {
       reach.limited = false
       reach.yaw = MathUtils.damp(reach.yaw, 0, ARM_LIMITS.releaseDamping, dt)
       reach.pitch = MathUtils.damp(reach.pitch, -ARM_LIMITS.downPitch, ARM_LIMITS.releaseDamping, dt)
-      reach.length = MathUtils.damp(reach.length, ARM_LENGTH, ARM_LIMITS.releaseDamping, dt)
       reach.blend = MathUtils.damp(reach.blend, 0, ARM_LIMITS.releaseDamping, dt)
       arm.quaternion.slerp(reach.aim, reach.blend)
-      const elevation = Math.abs(Math.sin(reach.pitch))
-      const limit = reach.pitch > 0 ? ARM_LIMITS.maxRise : ARM_LIMITS.maxDrop
-      arm.scale.y = 1 + (Math.min(reach.length, limit / Math.max(0.001, elevation)) / ARM_LENGTH - 1) * reach.blend
     }
-    hand.scale.y = 1 / arm.scale.y
   }
 }

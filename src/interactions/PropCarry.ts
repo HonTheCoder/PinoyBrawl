@@ -7,8 +7,8 @@ import { applyPropImpulse, GRAVITY, PROP_MOTION_QUERY_GROUPS, STEP_SECONDS } fro
 import type { GrabbableProp } from '../physics/playgroundPhysics.ts'
 import { CARRY_TUNING as tuning, isCarryable, weightForMass } from './carryTuning.ts'
 import type { WeightTuning } from './carryTuning.ts'
-import { EYE_HEIGHT, limitMagnitude, PropTargeting, shoulderOrigin, validProp } from './PropTargeting.ts'
-import type { GrabTarget, InteractionPose } from './PropTargeting.ts'
+import { closestContact, EYE_HEIGHT, SHOULDER_HEIGHT, SHOULDER_OFFSET, limitMagnitude, PropTargeting, shoulderOrigin, validProp } from './PropTargeting.ts'
+import type { ArmProfile, GrabTarget, InteractionPose } from './PropTargeting.ts'
 
 export type CarryState = {
   prop: GrabbableProp | null
@@ -56,6 +56,7 @@ export class PropCarry {
   private nextAttachment = 1
   private turnRate = 0
   private skipRelease = false
+  private readonly arms?: ArmProfile
   private readonly hands = [new CarryHand(LEFT_GRAB, 1), new CarryHand(RIGHT_GRAB, -1)]
   private readonly world: RAPIER.World
   private readonly props: readonly GrabbableProp[]
@@ -76,7 +77,8 @@ export class PropCarry {
   private readonly rotation = new Quaternion()
   private readonly followOffset = new Vector3()
 
-  constructor(world: RAPIER.World, props: readonly GrabbableProp[]) {
+  constructor(world: RAPIER.World, props: readonly GrabbableProp[], arms?: ArmProfile) {
+    this.arms = arms
     this.world = world
     this.props = props
     this.targeting = new PropTargeting(world)
@@ -148,9 +150,21 @@ export class PropCarry {
     this.session.ready = !paused && input.heldSeconds !== null && input.heldSeconds >= tuning.holdThreshold
     this.session.charge = chargeAt(paused ? 0 : input.heldSeconds ?? 0)
     const turning = MathUtils.smoothstep(Math.abs(this.turnRate) / weight.turnRate, 0.28, 0.95)
-    const height = MathUtils.clamp(tuning.baseHeight + (paused ? 0 : aim.y) * tuning.pitchHeight - turning * tuning.turnSag,
+    const pitch = paused ? 0 : aim.y
+    let height = MathUtils.clamp(tuning.baseHeight + pitch * tuning.pitchHeight - turning * tuning.turnSag,
       tuning.minHeight, tuning.maxHeight)
-    const reach = tuning.forwardOffset - turning * tuning.turnTuck
+    let reach = tuning.forwardOffset - turning * tuning.turnTuck
+    if (this.arms) {
+      // Keep the near face in reach while allowing room for the capsule.
+      // Project against the real compound shape so broad objects stay farther out.
+      const probe = this.handProbe.copy(center)
+      probe.x -= Math.sin(bearing) * 1.5
+      probe.z -= Math.cos(bearing) * 1.5
+      const near = closestContact(prop, probe)
+      const depth = near ? Math.hypot(center.x - near.x, center.z - near.z) : 0
+      reach = Math.min(reach, depth + this.arms.span * (0.8 - 0.1 * Math.abs(pitch)))
+      height = this.arms.height + 0.1 + pitch * this.arms.span * 0.63 - turning * tuning.turnSag
+    }
     this.offsetDelta.set(Math.sin(this.driveHeading) * reach, height, Math.cos(this.driveHeading) * reach)
       .sub(this.offset).multiplyScalar(7)
     limitMagnitude(this.offsetDelta, weight.goalSpeed)
@@ -257,15 +271,16 @@ export class PropCarry {
     const { body } = prop
     this.rotation.copy(body.rotation()).invert()
     const position = body.translation()
-    const gripHeight = body.worldCom().y + tuning.handContactHeight
+    const gripHeight = this.arms ? this.hands[0].origin.y + this.arms.height - SHOULDER_HEIGHT
+      : body.worldCom().y + tuning.handContactHeight
     let allReachable = true
     this.session.handStatus = 0
     for (const hand of this.hands) {
       if (!(tuning.hands & hand.mask)) continue
-      const spread = hand.side * tuning.handProbeSpread
+      const spread = hand.side * (this.arms ? this.arms.offset - SHOULDER_OFFSET : tuning.handProbeSpread)
       this.handProbe.set(hand.origin.x + Math.cos(this.heading) * spread, gripHeight,
         hand.origin.z - Math.sin(this.heading) * spread)
-      const projected = prop.collider.projectPoint(this.handProbe, false)?.point
+      const projected = closestContact(prop, this.handProbe)
       const point = projected && hand.origin.distanceTo(projected) <= tuning.reach
         && this.targeting.visible(hand.origin, projected, prop) && this.targeting.visible(this.eye, projected, prop)
         ? projected : this.targeting.reachable(prop, hand.origin, this.eye, tuning.reach)
@@ -281,11 +296,23 @@ export class PropCarry {
     return allReachable
   }
 
-  private sweep(prop: GrabbableProp, direction: Vector3, distance: number) {
-    const { body, collider } = prop
-    return this.world.castShape(collider.translation(), collider.rotation(), direction, collider.shape,
-      tuning.sweepClearance, distance, false, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
-      PROP_MOTION_QUERY_GROUPS, undefined, body)
+  private sweep(prop: GrabbableProp, direction: Vector3, distance: number, driving = false) {
+    const { body } = prop
+    // A cup resting on a heavy table should ride it. Keep actual collisions and throw checks.
+    const minBlockingMass = body.mass() * 0.05
+    const blocks = (candidate: RAPIER.Collider) => {
+      const other = candidate.parent()
+      return !other?.isDynamic() || other.mass() >= minBlockingMass
+    }
+    let closest = null
+    for (let i = 0; i < body.numColliders(); i++) {
+      const collider = body.collider(i)
+      const hit = this.world.castShape(collider.translation(), collider.rotation(), direction, collider.shape,
+        tuning.sweepClearance, distance, false, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+        PROP_MOTION_QUERY_GROUPS, undefined, body, driving ? blocks : undefined)
+      if (hit && (!closest || hit.time_of_impact < closest.time_of_impact)) closest = hit
+    }
+    return closest
   }
 
   private drive(prop: GrabbableProp, mass: number, weight: WeightTuning, turning: number) {
@@ -296,12 +323,14 @@ export class PropCarry {
     this.session.targetError = distance
     if (distance > 0.001) {
       this.direction.multiplyScalar(1 / distance)
-      const hit = this.sweep(prop, this.direction, distance)
+      const hit = this.sweep(prop, this.direction, distance, true)
       if (hit) {
         this.session.obstructed = true
-        this.goal.copy(center).addScaledVector(this.direction, hit.time_of_impact)
-        const towardBlock = Math.max(0, this.goalVelocity.dot(this.direction))
-        this.goalVelocity.addScaledVector(this.direction, -towardBlock)
+        // Keep the tangential part of the drive so a load against a counter can still rise.
+        const normal = hit.normal1
+        const excess = (distance - hit.time_of_impact) * Math.min(0, this.direction.dot(normal))
+        this.goal.addScaledVector(normal, -excess)
+        this.goalVelocity.addScaledVector(normal, -Math.min(0, this.goalVelocity.dot(normal)))
       }
     }
     this.propVelocity.copy(body.linvel())

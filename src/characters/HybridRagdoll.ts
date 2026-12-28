@@ -20,17 +20,43 @@ const HALVES = [1, -1] as const
 export const HYBRID_TUNING = {
   solverIterations: 8,
   minimumPullLength: 0.32,
+  // Reserve space for the palm offset and compliant spring deflection.
+  supportSpan: 0.52,
+  loadLever: 0.21,
+  catchSlack: 0.018,
+  steeringGain: 13,
+  steeringLimit: 14,
   reach: ARM_LENGTH * 2 - 0.026,
   gripLockDistance: 0.055,
   wristOffset: 0.045,
   gripLockSpeed: 2.3,
   gripTimeout: 1.4,
+  extendedReachTimeout: 2.0,
   gripLoadRamp: 0.13,
   initialGripDistance: 0.075,
   reachImpulse: 3.8,
   reachSpeed: 3.2,
+  sweepForward: 0.46,
+  sweepHeight: 0.25,
+  sweepElbowShare: 0.55,
   shoulderCone: Math.PI * 0.87,
-  torsoTorque: 42,
+  neckTorque: 34,
+  torsoTorque: 77,
+  torsoBalance: 178,
+  torsoDamping: 18,
+  pelvisBalance: 106,
+  pelvisDamping: 10,
+  pelvisTorque: 36,
+  jointDamping: 0.115,
+  legBraceHeight: 0.44,
+  legSpring: 1750,
+  legDamping: 65,
+  legForce: 260,
+  holdSupport: 0.64,
+  pullSupport: 0.87,
+  armSpring: 3600,
+  armDamping: 440,
+  wallAssistDepth: 0.86,
   shoulderTorque: 25,
   maxRecoverySpeed: 0.75,
   fallTime: 0.38,
@@ -66,8 +92,10 @@ class PhysicalHand {
   target: SurfaceTarget | null = null
   support: RAPIER.ImpulseJoint | null = null
   length = 1
+  restLimit = 1
   load = 0
   seekingTime = 0
+  initialGap = 0
   lockedTime = 0
   readonly shoulder = new Vector3()
   readonly wrist = new Vector3()
@@ -94,13 +122,17 @@ export class HybridRagdoll {
   pullAssistance = 0
   elapsed = 0
   recoveryBlend = 0
+  landed = false
+  private groundHeight = 0
+  private active = false
+  get postureActive() { return this.active && this.mode !== null }
   readonly velocity = new Vector3()
   readonly feet = new Vector3()
   private readonly hands: [PhysicalHand, PhysicalHand]
   private rejectedGrips = 0
   private readonly joints: Joint[] = []
   private readonly stabilizers: { parent: RAPIER.RigidBody; child: RAPIER.RigidBody; torque: number }[] = []
-  private readonly legs: { upper: PhysicalPart; lower: PhysicalPart; hip: Vector3 }[] = []
+  private readonly legs: { upper: PhysicalPart; lower: PhysicalPart; hip: Vector3; knee: RAPIER.RevoluteImpulseJoint }[] = []
   private readonly fixture: RAPIER.RigidBody
   private readonly rotation = new Quaternion()
   private readonly rootRotation = new Quaternion()
@@ -115,6 +147,7 @@ export class HybridRagdoll {
   private readonly other = new Vector3()
   private readonly impulse = new Vector3()
   private readonly steering = new Vector3()
+  private readonly swingInput = new Vector3()
   private readonly face = new Vector3()
   private readonly neck = new Vector3(0, 0.255, 0)
   private readonly elbowGoal = new Vector3()
@@ -148,12 +181,13 @@ export class HybridRagdoll {
       const upper = this.part(label + ' thigh', { kind: 'limb', length: 0.36, radius: 0.085 }, 5, 0x2d3a4b)
       const lower = this.part(label + ' shin', { kind: 'limb', length: 0.35, radius: 0.075 }, 2, 0xcb8c58)
       this.socketJoint(this.pelvis, upper, hip, new Vector3(0, 0.18, 0), 14)
-      this.hinge(upper, lower, new Vector3(0, -0.18, 0), new Vector3(0, 0.175, 0), -0.09, 2.5, 12)
-      this.legs.push({ upper, lower, hip })
+      const knee = this.hinge(upper, lower, new Vector3(0, -0.18, 0), new Vector3(0, 0.175, 0), -0.09, 2.5, 12)
+      this.legs.push({ upper, lower, hip, knee })
     }
   }
 
   get gripCount() { return this.hands.reduce((sum, hand) => sum + Number(Boolean(hand.support)), 0) }
+  get supportHands() { return (this.hands[0].support ? LEFT_GRAB : 0) | (this.hands[1].support ? RIGHT_GRAB : 0) }
   get tension() { return this.hands[0].load + this.hands[1].load }
   get grips(): readonly [boolean, boolean] { return [Boolean(this.hands[0].support), Boolean(this.hands[1].support)] }
 
@@ -179,6 +213,9 @@ export class HybridRagdoll {
 
   begin(mode: 'Hanging' | 'Knockdown', feet: Vector3Like, heading: number, velocity: Vector3Like,
     targets: Grips, lean?: Vector3Like) {
+    this.swingInput.setScalar(0)
+    this.landed = false
+    this.setPassive(mode === 'Knockdown')
     this.mode = mode
     this.elapsed = 0
     this.rejectedGrips = 0
@@ -196,7 +233,8 @@ export class HybridRagdoll {
     this.destination.copy(this.headBase).applyQuaternion(this.rotation)
     this.place(this.head, this.start.sub(this.destination), this.rotation, speed)
 
-    for (const { upper, lower, hip } of this.legs) {
+    for (const { upper, lower, hip, knee } of this.legs) {
+      if (mode === 'Hanging') knee.configureMotorPosition(0.16, 18, 3.5)
       this.point(this.pelvis.body, hip, this.start)
       this.place(upper, this.start.add(this.destination.set(0, -0.18, 0).applyQuaternion(this.rotation)), this.rotation, speed)
       this.place(lower, this.start.add(this.destination.set(0, -0.355, 0).applyQuaternion(this.rotation)), this.rotation, speed)
@@ -215,9 +253,13 @@ export class HybridRagdoll {
     this.readPosition()
   }
 
-  step(input: PlayerInput, yaw: number, facing: number, elevation: number, targets: Grips, reach: PointPair) {
+  step(input: PlayerInput, yaw: number, facing: number, reelIntent: number, targets: Grips, reach: PointPair) {
     this.elapsed += STEP_SECONDS
-    this.stabilizeJoints(this.mode === 'Hanging' ? 1 : 0.30)
+    this.stabilizeJoints(this.active ? 1 : 0.18)
+    if (this.postureActive && this.mode !== 'Hanging') {
+      this.driveLanding(facing)
+      if (this.mode === 'Falling' && !this.landed) this.steerAirborne(input, yaw)
+    }
     for (const hand of this.hands) this.limitShoulder(hand)
     if (this.mode !== 'Hanging') return
     for (let i = 0; i < this.hands.length; i += 1) {
@@ -226,30 +268,37 @@ export class HybridRagdoll {
       this.target(hand, target && validSurface(target.surface) ? target : null)
       if (hand.target && !hand.support) {
         this.tryLock(hand, HYBRID_TUNING.gripLockDistance, HYBRID_TUNING.gripLockSpeed)
+        if (!hand.seekingTime) hand.initialGap = hand.wrist.distanceTo(hand.socketPoint)
         hand.seekingTime += STEP_SECONDS
-        if (!hand.support && hand.seekingTime >= HYBRID_TUNING.gripTimeout) {
+        const approaching = hand.initialGap - hand.wrist.distanceTo(hand.socketPoint) > 0.55
+          && hand.shoulder.distanceTo(hand.socketPoint) <= ARM_LENGTH * 2
+        const timeout = approaching ? HYBRID_TUNING.extendedReachTimeout : HYBRID_TUNING.gripTimeout
+        if (!hand.support && hand.seekingTime >= timeout) {
           this.rejectedGrips |= hand.side === 1 ? LEFT_GRAB : RIGHT_GRAB
           this.target(hand, null)
         }
       }
       if (!hand.support && (hand.target || reach[i])) this.seek(hand, hand.target ? hand.socketPoint : reach[i]!)
+      // Rest with a bent free arm. Keep the wrist off the straight down singularity.
+      else if (!hand.support) hand.elbow.configureMotorPosition(0.55, 12, 2.5)
     }
     if (!this.hands.some((hand) => hand.target)) {
       this.fall()
+      this.driveLanding(facing)
       return
     }
 
     const count = this.gripCount
-    const lift = MathUtils.smoothstep(-elevation, 0.12, 0.70)
-    const reaching = this.hands.some((hand, index) => !hand.support && (hand.target || reach[index]))
-    const lower = reaching ? 0 : MathUtils.smoothstep(elevation, 0.12, 0.70)
+    const lift = MathUtils.smoothstep(-reelIntent, 0.12, 0.70)
+    const lower = MathUtils.smoothstep(reelIntent, 0.12, 0.70)
     const reelRate = lower * HANG_TUNING.lowerSpeed - lift
       * (count === 2 ? HANG_TUNING.twoHandPullSpeed : HANG_TUNING.oneHandPullSpeed)
     this.pulling = 'Holding'
     let total = 0
-    const heights = this.hands.map((hand) => hand.support ? hand.target?.point.y ?? -Infinity : -Infinity)
-    const highest = Math.max(...heights)
-    const staggered = count === 2 && highest - Math.min(...heights) >= HANG_TUNING.staggeredAnchorHeight
+    const leftY = this.hands[0].support ? targets[0]!.point.y : -Infinity
+    const rightY = this.hands[1].support ? targets[1]!.point.y : -Infinity
+    const highest = Math.max(leftY, rightY)
+    const staggered = count === 2 && Math.abs(leftY - rightY) >= HANG_TUNING.staggeredAnchorHeight
     for (const hand of this.hands) {
       hand.load = 0
       if (!hand.support || !hand.target) continue
@@ -257,7 +306,7 @@ export class HybridRagdoll {
       const loadRamp = MathUtils.smoothstep(hand.lockedTime, 0, HYBRID_TUNING.gripLoadRamp)
       this.point(this.torso.body, hand.socket, hand.shoulder)
       this.point(hand.lower.body, WRIST, hand.wrist)
-      const nextLength = MathUtils.clamp(hand.length + reelRate * STEP_SECONDS, HYBRID_TUNING.minimumPullLength, ARM_LENGTH * 2)
+      const nextLength = MathUtils.clamp(hand.length + reelRate * STEP_SECONDS, HYBRID_TUNING.minimumPullLength, hand.restLimit)
       if (nextLength !== hand.length) this.pulling = nextLength < hand.length ? 'Pulling' : 'Lowering'
       hand.length = nextLength
       this.direction.copy(hand.wrist).sub(hand.shoulder)
@@ -266,18 +315,25 @@ export class HybridRagdoll {
       if (distance > hand.length - 0.018 && this.direction.y > 0.028) {
         hand.pull.copy(this.direction).multiplyScalar(1 / distance)
         const normal = hand.target.normal
-        if (Math.abs(normal.y) < 0.35) {
+        if (Math.abs(normal.y) < 0.96) {
           const depth = this.scratch.copy(hand.shoulder).sub(hand.wrist).dot(normal)
-          const influence = 1 - MathUtils.smoothstep(depth, 0.16, 0.55)
+          // Keep a settled, outstretched arm from spending its force budget
+          // pressing into the wall. A distant grip still pulls toward the face.
+          const influence = 1 - MathUtils.smoothstep(depth, 0.16, HYBRID_TUNING.wallAssistDepth)
           hand.pull.addScaledVector(normal, -Math.min(0, hand.pull.dot(normal)) * influence).normalize()
         }
         const speed = this.scratch.copy(this.torso.body.velocityAtPoint(hand.shoulder)).dot(hand.pull)
-        const preLoad = -GRAVITY * HANG_TUNING.mass * 0.87 * weight * lift
-        hand.load = MathUtils.clamp(3100 * (distance - hand.length) - 360 * speed + preLoad,
+        // Brace a taut arm against gravity even with a neutral camera. Slack
+        // arms and lower grips cannot add a second copy of the player's weight.
+        const taut = MathUtils.smoothstep(distance - hand.length, -0.018, 0.02)
+        const support = MathUtils.lerp(HYBRID_TUNING.holdSupport * taut * (1 - lower), HYBRID_TUNING.pullSupport, lift)
+        const preLoad = -GRAVITY * HANG_TUNING.mass * weight * support
+        hand.load = MathUtils.clamp(HYBRID_TUNING.armSpring * (distance - hand.length) - HYBRID_TUNING.armDamping * speed + preLoad,
           0, HANG_TUNING.oneHandForce * loadRamp)
         total += hand.load
       }
-      hand.elbow.configureMotorPosition(lift * loadRamp * 1.62 + 0.12, 9, 2.5)
+      const bend = MathUtils.smoothstep(ARM_LENGTH * 2 - hand.length, 0, 0.82)
+      hand.elbow.configureMotorPosition(Math.max(lift, bend) * loadRamp * 1.62 + 0.12, 11, 3.2)
     }
     const scale = total > HANG_TUNING.twoHandForce ? HANG_TUNING.twoHandForce / total : 1
     let verticalSupport = 0
@@ -286,28 +342,39 @@ export class HybridRagdoll {
       if (!hand.load) continue
       verticalSupport += hand.pull.y * hand.load
       this.impulse.copy(hand.pull).multiplyScalar(hand.load * STEP_SECONDS)
-      this.scratch.copy(this.torso.body.worldCom()).lerp(hand.shoulder, 0.28)
+      this.scratch.copy(this.torso.body.worldCom()).lerp(hand.shoulder, HYBRID_TUNING.loadLever)
       this.torso.body.applyImpulseAtPoint(this.impulse, this.scratch, true)
       hand.lower.body.applyImpulseAtPoint(this.impulse.negate(), hand.wrist, true)
     }
-    this.pullAssistance = Math.max(0, verticalSupport + GRAVITY * HANG_TUNING.mass)
+    this.pullAssistance = lift ? Math.max(0, verticalSupport + GRAVITY * HANG_TUNING.mass) : 0
 
     this.swing(input, yaw)
     this.balance(facing)
+    if (count) this.braceLegs()
   }
 
   fall() {
     this.releaseHands()
+    this.landed = false
     this.mode = 'Falling'
     this.elapsed = 0
   }
 
   knockdown(velocity: Vector3Like) {
     this.releaseHands()
+    this.landed = false
+    this.setPassive(true)
     this.mode = 'Knockdown'
     this.elapsed = 0
     this.impulse.copy(velocity).clampLength(0, HYBRID_TUNING.knockdownSpeed)
     for (const part of this.parts) part.body.applyImpulse(this.scratch.copy(this.impulse).multiplyScalar(part.body.mass()), true)
+  }
+
+  private setPassive(passive: boolean) {
+    this.active = !passive
+    for (const { body } of [this.pelvis, this.torso]) body.setAngularDamping(passive ? 1.8 : 8)
+    for (const { knee } of this.legs) knee.setMotorMaxForce(passive ? 0 : 12)
+    for (const { elbow } of this.hands) elbow.setMotorMaxForce(passive ? 0 : 25)
   }
 
   readyToRecover() {
@@ -316,6 +383,7 @@ export class HybridRagdoll {
   }
 
   startRecovery() {
+    this.setPassive(false)
     this.mode = 'Recovering'
     this.elapsed = 0
   }
@@ -324,6 +392,16 @@ export class HybridRagdoll {
     this.steering.copy(destination).sub(this.pelvis.body.translation()).setY(0).multiplyScalar(4).clampLength(0, 0.55)
     this.scratch.copy(this.pelvis.body.linvel()).setY(0)
     this.steering.sub(this.scratch).clampLength(0, 0.20)
+    // A shin or shoulder can catch on the counter when only the pelvis is
+    // nudged. Once settled, share the same horizontal correction by mass.
+    // A clear nearby standing position must still exist on this tick.
+    if (this.elapsed > 1.25) {
+      this.steering.clampLength(0, 6 * STEP_SECONDS)
+      for (const { body } of this.parts) {
+        body.applyImpulse(this.impulse.copy(this.steering).multiplyScalar(body.mass()), true)
+      }
+      return
+    }
     this.pelvis.body.applyImpulse(this.impulse.copy(this.steering).multiplyScalar(this.pelvis.body.mass()), true)
     this.torso.body.applyImpulse(this.impulse.copy(this.steering).multiplyScalar(this.torso.body.mass()), true)
   }
@@ -337,6 +415,21 @@ export class HybridRagdoll {
   }
 
   readPosition() {
+    if (this.postureActive && this.mode !== 'Hanging') {
+      this.landed = false
+      for (const { lower } of this.legs) {
+        const foot = lower.body.collider(0)
+        this.world.contactPairsWith(foot, other => {
+          if (other.isSensor()) return
+          this.world.contactPair(foot, other, (manifold, flipped) => {
+            if (manifold.numContacts() && manifold.contactDist(0) <= 0.008 && manifold.normal().y * (flipped ? 1 : -1) > 0.65) {
+              this.landed = true
+              this.groundHeight = this.point(lower.body, this.scratch.set(0, -0.175, 0), this.other).y
+            }
+          })
+        })
+      }
+    }
     this.feet.copy(this.pelvis.body.translation()).addScaledVector(UP, -PELVIS_HEIGHT)
     this.velocity.copy(this.pelvis.body.linvel())
     if (this.mode === 'Recovering') this.recoveryBlend = MathUtils.smoothstep(this.elapsed, 0, HYBRID_TUNING.recoveryTime)
@@ -346,6 +439,7 @@ export class HybridRagdoll {
     if (!this.mode) return
     this.releaseHands()
     for (const part of this.parts) part.body.setEnabled(false)
+    this.landed = false
     this.mode = null
     this.recoveryBlend = 0
   }
@@ -396,11 +490,15 @@ export class HybridRagdoll {
   }
 
   private stabilizeJoints(strength: number) {
-    for (const { parent, child, torque } of this.stabilizers) {
+    for (const { parent, child, torque: passive } of this.stabilizers) {
+      const leg = parent === this.pelvis.body && child !== this.torso.body
+      const torque = this.active && child === this.head.body ? HYBRID_TUNING.neckTorque
+        : leg && this.active && this.mode !== 'Hanging' ? 36 : passive
       this.relative.copy(parent.rotation()).multiply(this.rotation.copy(child.rotation()).invert())
       const sign = this.relative.w >= 0 ? 1 : -1
       this.impulse.set(this.relative.x, this.relative.y, this.relative.z).multiplyScalar(torque * sign * 1.3)
-      this.impulse.addScaledVector(this.scratch.copy(parent.angvel()).sub(child.angvel()), torque * 0.08)
+      const damping = this.active ? HYBRID_TUNING.jointDamping : 0.08
+      this.impulse.addScaledVector(this.scratch.copy(parent.angvel()).sub(child.angvel()), torque * damping)
       limitMagnitude(this.impulse, torque * strength)
       child.applyTorqueImpulse(this.impulse.multiplyScalar(STEP_SECONDS), true)
       parent.applyTorqueImpulse(this.impulse.negate(), true)
@@ -477,7 +575,11 @@ export class HybridRagdoll {
     if (hand.wrist.distanceTo(hand.socketPoint) > tolerance
       || this.scratch.copy(hand.lower.body.velocityAtPoint(hand.wrist)).lengthSq() > speed ** 2) return
     this.point(this.torso.body, hand.socket, hand.shoulder)
-    hand.length = MathUtils.clamp(hand.wrist.distanceTo(hand.shoulder), HYBRID_TUNING.minimumPullLength, ARM_LENGTH * 2)
+    // At a high catch retain the vertical separation. The arm can brace the
+    // torso against sag without reeling the player up to an overhead grip.
+    hand.restLimit = Math.min(ARM_LENGTH * 2, Math.max(HYBRID_TUNING.supportSpan,
+      hand.wrist.y - hand.shoulder.y + HYBRID_TUNING.catchSlack))
+    hand.length = MathUtils.clamp(hand.wrist.distanceTo(hand.shoulder), HYBRID_TUNING.minimumPullLength, hand.restLimit)
     hand.support = this.world.createImpulseJoint(
       RAPIER.JointData.spherical(hand.socketPoint, WRIST), this.fixture, hand.lower.body, true,
     )
@@ -488,6 +590,19 @@ export class HybridRagdoll {
     this.point(this.torso.body, hand.socket, hand.shoulder)
     this.face.copy(FORWARD).applyQuaternion(this.rootRotation).negate()
     this.armGoals(hand.side, hand.shoulder, this.destination.copy(goal), hand.target?.normal ?? this.face)
+    // A straight arm pointing opposite its goal has almost no moment arm.
+    // Route the wrist out to its own side until the elbow can flex, preserving
+    // the speed, impulse, reaction and actual contact checks below.
+    const down = hand.shoulder.y - hand.wrist.y
+    if (down > 0.88 && (hand.target ? goal.y > hand.shoulder.y - 0.30 : this.destination.y > hand.shoulder.y + 0.25)) {
+      const sweep = MathUtils.smoothstep(down, 0.88, 1.06)
+      hand.elbow.configureMotorPosition(1.75, 18, 2.5)
+      this.scratch.copy(X).applyQuaternion(this.rootRotation).multiplyScalar(hand.side)
+      this.scratch.y = HYBRID_TUNING.sweepHeight
+      this.scratch.addScaledVector(this.face, -HYBRID_TUNING.sweepForward)
+      this.elbowGoal.addScaledVector(this.scratch, HYBRID_TUNING.sweepElbowShare * sweep)
+      this.destination.lerp(this.scratch.add(hand.shoulder), sweep)
+    } else hand.elbow.configureMotorPosition(0.18, 4, 1.8)
     this.impulse.copy(this.destination).sub(hand.wrist).multiplyScalar(27).clampLength(0, HYBRID_TUNING.reachSpeed)
       .sub(hand.lower.body.velocityAtPoint(hand.wrist)).multiplyScalar(0.85)
     limitMagnitude(this.impulse, HYBRID_TUNING.reachImpulse)
@@ -505,6 +620,38 @@ export class HybridRagdoll {
     for (const hand of this.hands) this.target(hand, null)
   }
 
+  private driveLanding(facing: number) {
+    // Preserve the release velocity. Only posture torques act in free flight.
+    this.steering.setScalar(0)
+    this.balance(facing)
+    const settle = this.mode === 'Recovering' ? this.recoveryBlend : 0
+    for (const { knee } of this.legs) {
+      knee.setMotorMaxForce(62)
+      knee.configureMotorPosition(0.24 - 0.11 * settle, 3200, 95)
+    }
+    if (this.landed) {
+      this.braceLegs()
+      // Absorb downward momentum across the trunk while the planted shins
+      // take load. The floor supplies the reaction only after foot contact.
+      const speed = this.pelvis.body.linvel().y
+      const height = this.pelvis.body.translation().y - this.groundHeight
+      const lift = MathUtils.clamp(-GRAVITY + 230 * (0.73 - height) - speed * 23, 0, 68)
+      for (const { body } of [this.pelvis, this.torso]) {
+        body.applyImpulse(this.impulse.set(0, body.mass() * lift * STEP_SECONDS, 0), true)
+      }
+    }
+  }
+
+  private steerAirborne(input: PlayerInput, yaw: number) {
+    const sin = Math.sin(yaw), cos = Math.cos(yaw)
+    this.direction.set(input.forward * sin - input.right * cos, 0, input.forward * cos + input.right * sin)
+      .clampLength(0, 1).multiplyScalar(1.8 * STEP_SECONDS)
+    if (!this.direction.lengthSq()) return
+    for (const { body } of this.parts) {
+      body.applyImpulse(this.impulse.copy(this.direction).multiplyScalar(body.mass()), true)
+    }
+  }
+
   private limitShoulder(hand: PhysicalHand) {
     this.direction.copy(DOWN).applyQuaternion(this.rotation.copy(hand.upper.body.rotation()))
     this.other.copy(DOWN).applyQuaternion(this.rotation.copy(this.torso.body.rotation()))
@@ -519,36 +666,88 @@ export class HybridRagdoll {
   private swing(input: PlayerInput, yaw: number) {
     const sin = Math.sin(yaw)
     const cos = Math.cos(yaw)
-    const gain = 4.4 / Math.max(1, Math.hypot(input.forward, input.right))
+    const gain = HYBRID_TUNING.steeringGain / Math.max(1, Math.hypot(input.forward, input.right))
     const v = this.pelvis.body.linvel()
-    this.steering.set((input.forward * sin - input.right * cos) * gain - v.x * 0.8, 0,
-      (input.forward * cos + input.right * sin) * gain - v.z * 0.8)
+    this.scratch.set(input.forward * sin - input.right * cos, 0, input.forward * cos + input.right * sin)
+    this.scratch.multiplyScalar(gain)
+    const redirecting = this.swingInput.lengthSq() > 0.01 && this.scratch.dot(this.swingInput) < 0.95
+      * Math.sqrt(this.scratch.lengthSq() * this.swingInput.lengthSq())
+    this.swingInput.lerp(this.scratch, redirecting ? 1 - Math.exp(-8 * STEP_SECONDS) : 1)
+    this.steering.copy(this.swingInput).addScaledVector(v, -0.8).setY(0)
     for (const hand of this.hands) {
       if (!hand.support || !hand.target || Math.abs(hand.target.normal.y) > 0.5) continue
       const normal = hand.target.normal
       const depth = this.scratch.copy(this.pelvis.body.translation()).sub(hand.target.point).dot(normal)
-      if (depth < 0.40) {
-        const outward = MathUtils.clamp((0.40 - depth) * 40 - this.scratch.copy(v).dot(normal) * 5, 0, 4)
+      // Low lip contacts need room for the standing capsule. Brake into
+      // the face before the hips can slide inside the checked mantle path.
+      const lip = hand.target.standTop ?? hand.target.surface.standTop
+      const atLip = lip !== undefined && lip - hand.target.point.y <= 0.4
+      const clearance = atLip ? 0.49 : 0.40
+      if (depth < clearance) {
+        const approach = this.scratch.copy(v).dot(normal)
+        const outward = MathUtils.clamp((clearance - depth) * (atLip ? 90 : 40)
+          - approach * (atLip ? 12 : 5), 0, atLip ? 10 : 4)
+        if (atLip) this.steering.addScaledVector(normal, -Math.min(0, this.steering.dot(normal)))
         this.steering.addScaledVector(normal, outward / this.gripCount)
       }
     }
-    limitMagnitude(this.steering, 6)
+    limitMagnitude(this.steering, HYBRID_TUNING.steeringLimit)
     this.impulse.copy(this.steering).multiplyScalar(this.pelvis.body.mass() * STEP_SECONDS)
     this.pelvis.body.applyImpulse(this.impulse, true)
     this.torso.body.applyImpulse(this.impulse.multiplyScalar(0.75), true)
   }
 
+  private braceLegs() {
+    // A compressed leg can brace against the floor. The opposing impulses
+    // cannot lift the centre of mass in midair. Leave extended legs free to swing.
+    const pelvis = this.pelvis.body
+    const height = pelvis.translation().y
+    const velocity = pelvis.linvel().y
+    for (const { lower } of this.legs) {
+      const shin = lower.body
+      const compression = HYBRID_TUNING.legBraceHeight - (height - shin.translation().y)
+      if (compression <= 0) continue
+      const speed = velocity - shin.linvel().y
+      const force = MathUtils.clamp(compression * HYBRID_TUNING.legSpring - speed * HYBRID_TUNING.legDamping,
+        0, HYBRID_TUNING.legForce)
+      pelvis.applyImpulse(this.impulse.set(0, force * STEP_SECONDS, 0), true)
+      shin.applyImpulse(this.impulse.negate(), true)
+    }
+  }
+
+  // Separate the twist about world up from swing. A cross product alone
+  // loses the restoring moment at a half turn. Facing comes from the grip.
+  private upright(body: RAPIER.RigidBody, up: Vector3, facing: number, stiffness: number,
+    damping: number, yawGain: number) {
+    this.rotation.copy(body.rotation())
+    this.scratch.copy(UP).applyQuaternion(this.rotation)
+    this.impulse.crossVectors(this.scratch, up).multiplyScalar(stiffness)
+    const omega = body.angvel()
+    this.impulse.addScaledVector(omega, -damping)
+    const twist = facing - 2 * Math.atan2(this.rotation.y, this.rotation.w)
+    const error = Math.atan2(Math.sin(twist), Math.cos(twist))
+    this.impulse.y = MathUtils.clamp(error, -1.25, 1.25) * yawGain - omega.y * damping * 1.35
+    // Brake bursts from contact and sudden changes of load before the
+    // regular spring saturates. The same torque budget covers both terms.
+    const speed = this.other.copy(omega).length()
+    if (speed > 1.8) this.impulse.addScaledVector(omega, -damping * (speed - 1.8))
+  }
+
   private balance(facing: number) {
     this.rootRotation.setFromAxisAngle(UP, facing)
-    this.rotation.copy(this.torso.body.rotation())
     this.direction.copy(UP).addScaledVector(this.steering, 0.027).normalize()
-    this.scratch.copy(UP).applyQuaternion(this.rotation)
-    this.impulse.crossVectors(this.scratch, this.direction).multiplyScalar(65)
-    this.face.copy(FORWARD).applyQuaternion(this.rootRotation)
-    this.other.copy(FORWARD).applyQuaternion(this.rotation)
-    this.impulse.y += this.other.cross(this.face).y * 22
-    this.impulse.addScaledVector(this.torso.body.angvel(), -7)
+    this.upright(this.torso.body, this.direction, facing, HYBRID_TUNING.torsoBalance,
+      HYBRID_TUNING.torsoDamping, 45)
+    // Scale the drive with the supported mass, then respect the existing
+    // torque ceilings. Keep some roll from the loaded shoulder.
+    this.impulse.multiplyScalar(this.torso.body.mass() / 22)
     limitMagnitude(this.impulse, HYBRID_TUNING.torsoTorque)
     this.torso.body.applyTorqueImpulse(this.impulse.multiplyScalar(STEP_SECONDS), true)
+    // Independent pelvic balance allows the hips and legs to lag behind steering.
+    const hips = this.pelvis.body
+    this.upright(hips, UP, facing, HYBRID_TUNING.pelvisBalance, HYBRID_TUNING.pelvisDamping, 21)
+    this.impulse.multiplyScalar(hips.mass() / 15)
+    limitMagnitude(this.impulse, HYBRID_TUNING.pelvisTorque)
+    hips.applyTorqueImpulse(this.impulse.multiplyScalar(STEP_SECONDS), true)
   }
 }

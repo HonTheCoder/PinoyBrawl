@@ -1,13 +1,18 @@
-# Physics Playground controls
+# Pinoy Brawl controls
 
-Select **Click to play** to capture the mouse in a desktop browser.
+Select **Play** to enter Bulalo Breakdown with the integrated humanoid. **Settings** changes mouse sensitivity, camera Y inversion, graphics quality and supported fullscreen. Y inversion applies to view direction only. A downward Shift drag still pulls up.
+
+Esc releases the mouse and manual grips and pauses local public gameplay. Use **Resume** to continue, or **Return to main menu** to reset the session. If fullscreen consumes Esc, press it again to release the mouse.
+
+Development routes use **Click to play**. Open `/?scene=playground` for the original course, `/?hybrid=1` for the jointed prototype, `/?hybrid=1&character=base` for the humanoid course, or `/?scene=bulalo` for arena diagnostics. Production ignores these test flags.
 
 | Input | Action |
 | --- | --- |
 | WASD | Move relative to the camera |
-| Mouse | Orbit and aim |
-| Shift | Sprint |
-| Space | Jump |
+| Mouse | Orbit freely and aim free hands. Fixed grips stay put. |
+| Shift | Sprint while grounded and moving without a support grip |
+| Shift + drag down / up | Pull up / lower while anchored. Keep Shift held for the stroke. |
+| Space | Jump during normal movement. Suspended jumps are discarded. |
 | Hold left mouse button | Reach and grab with the left hand |
 | Hold right mouse button | Reach and grab with the right hand |
 | Release a mouse button | Release that hand's grip |
@@ -20,18 +25,20 @@ A subtle highlight marks available props. Holding a mouse button extends that ar
 
 Tap F with both hands free to pick up a nearby prop in front of the character. A clear camera aim takes priority. If the camera is pointed elsewhere, F checks the space in front of the character. Both hands need a clear path within reach. The prop stays carried while you walk, sprint, or turn. Look up or down to raise or lower it and turn the camera to guide it sideways. Tap F again to drop it, or charge and release F to throw. Losing pointer lock cancels charge and pauses aim. Click to play to resume steering the same load.
 
-To hang, aim a reaching hand at a grippable surface and keep its mouse button held. Use WASD to swing, look down to pull up, and look up to lower while still attached. On the practice wall or climbing block, keep one button held, release the other, then look up toward the face and press the free hand's button again to catch a higher point. Look down to pull up to the new grip and repeat with the opposite hand. Releasing the last hand lets the player fall when airborne.
+To hang, aim at a grippable surface and keep the mouse button held until the hand locks. Use WASD to swing. Orbit freely to plan the next reach. Hold Shift and drag down to pull up or drag up to lower. Release Shift to stop the stroke. Gravity and momentum still act on the body.
 
-To stand on the step-up platform or the taller climbing block, secure both hands near the top edge on the same face. Look down and move toward the face with WASD. The capsule checks for room to rise and land. Once standing, release both grips to walk normally.
+For an alternating climb, pull up on one grip. Release Shift, aim higher along the wall and press the other mouse button. Wait for the new wrist to lock before releasing the supporting hand. Repeat on the opposite side. Releasing the final hand while airborne lets the player fall. A movable prop alone cannot support a climb.
+
+To stand on a platform, secure both hands near the top edge on the same face. Move toward the face with WASD and drag down with Shift held. The capsule checks for room to rise and land. Once standing, release both grips to walk normally.
 
 Hold F for at least 0.2 s to throw on release. Full charge takes 1.5 s. The development HUD shows grip state, the carried prop and its weight class, and throw charge and readiness.
 
 ## Jointed humanoid QA
 
-Open the development server with `?hybrid=1` to enable the Milestone 1D prototype. Load the same page without that query to compare the standard playground. The existing controls apply in both modes. K triggers a test knockdown in the prototype while the mouse is captured.
+Compare the jointed prototype and the original course using the development routes above. K triggers a test knockdown in hybrid development scenes while the mouse is captured.
 
 1. Walk, sprint, jump, and rotate the camera. Verify the HUD shows the kinematic controller while moving normally.
-2. Grab a wall with one hand. Look down to pull up, steer sideways, and rotate the camera. The fixed hand should stay put while the torso and legs move independently. Look up with the free hand idle to lower.
-3. At the climbing block, keep the supporting hand held, aim upward with the free hand, and re-grab higher. Look down and repeat. With both wrists near the lip, look down and move into the face to stand on the deck. Release each button and check independent cleanup.
+2. Grab a wall with one hand. Orbit without Shift and check for zero pull aid. Shift-drag down, steer sideways, then Shift-drag up. The fixed hand should stay put while the torso and legs move independently.
+3. At the climbing block, aim upward with the free hand and re-grab higher. Shift-drag down and repeat. With both wrists near the lip, Shift-drag down while moving into the face to stand on the deck. Release each button and check independent cleanup.
 4. Release both hands in midair. Check that the jointed body falls, searches for a clear standing space, and returns to normal locomotion.
 5. Pick up a prop with F, then press K while carrying. Check that the prop releases, the body falls, and movement resumes after recovery. Verify F pickup, drop, charge, and throw again after standing.

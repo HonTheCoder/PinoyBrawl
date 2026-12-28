@@ -1,0 +1,155 @@
+.brawl-menu {
+  --ink: #151b36;
+  --gold: #ffcf25;
+  --paper: #fff9de;
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  color: var(--paper);
+  background: linear-gradient(105deg, #061537b3, #131e493d 40%, transparent 66%),
+    linear-gradient(transparent 66%, #18122c66);
+  font-family: "Arial Black", "Segoe UI", sans-serif;
+}
+.brawl-menu [hidden], .brawl-menu[hidden], .brawl-menu p:empty { display: none }
+.brawl-menu.paused { background: #0a193992; backdrop-filter: blur(4px) }
+.menu-art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1 }
+.menu-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(from 17deg at 28% 39%, #fff0a535 0 6deg, transparent 6deg 24deg);
+  mask-image: linear-gradient(to right, #000, transparent 74%);
+}
+.menu-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#13183366 1px, transparent 1.5px) 0 0 / 6px 6px;
+  mask-image: linear-gradient(65deg, black, transparent 45%);
+}
+.menu-art i {
+  position: absolute;
+  left: 4%;
+  top: 88%;
+  width: 15px;
+  height: 8px;
+  background: #ffe247;
+  transform: rotate(-42deg);
+  box-shadow: 40vw 10vh #ff6b43, 20vw 18vh #47f6e4, 13vw -37vh #ff7950, 22vw 6vh #ffce1f;
+  animation: float 5s ease-in-out infinite alternate;
+}
+.menu-art i:nth-child(2) { top: 12%; left: 12%; animation-delay: -3s; background: #ff543f }
+.menu-art i:nth-child(3) { top: 68%; left: 52%; animation-delay: -2s; background: #2fe5ca }
+@keyframes float { to { translate: 10px -24px; rotate: 4deg } }
+.menu-stack {
+  position: absolute;
+  width: min(49vw, 83vh, 790px);
+  top: 48%;
+  left: 28%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  animation: arrive .4s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes arrive { from { opacity: 0; translate: -22px 0 } }
+.menu-stack h1 { margin: 0 0 4.5vh; filter: drop-shadow(0 10px 4px #100a2138) }
+.menu-stack img { width: 100%; display: block }
+.menu-buttons { position: relative; width: 58%; margin: auto; display: grid; gap: clamp(12px, 2vh, 24px) }
+.brawl-menu button, .brawl-menu summary, .brawl-menu select, .brawl-menu input { cursor: pointer }
+.brawl-menu :focus-visible { outline: 4px solid white; outline-offset: 5px }
+.brawl-menu button { font-family: inherit; font-weight: 1000 }
+.brawl-menu svg { fill: currentColor; width: 1em; height: 1em }
+.brawl-menu .action {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-transform: uppercase;
+  letter-spacing: .035em;
+  font-size: clamp(18px, min(2vw, 4vh), 38px);
+  height: clamp(46px, 8vh, 90px);
+  color: var(--paper);
+  background: linear-gradient(#313e69, #1b2449);
+  border: 4px solid var(--ink);
+  border-radius: 9px;
+  transform: skewX(-10deg) rotate(-2deg);
+  box-shadow: inset 0 3px #ffffff40, inset 0 -4px #0003, 0 6px var(--ink);
+  transition: scale 150ms, translate 150ms, filter 150ms;
+}
+.action span { line-height: 1; transform: skewX(5deg); padding-bottom: .08em }
+.action svg { position: absolute; left: 9%; transform: skewX(10deg); width: .86em }
+.brawl-menu .primary {
+  background: linear-gradient(172deg, #ffe549 52%, var(--gold) 53%);
+  color: var(--ink);
+  height: clamp(54px, 10vh, 110px);
+  font-size: clamp(24px, min(2.9vw, 5.3vh), 56px);
+  box-shadow: inset 0 4px #fff5a8, inset 0 -6px #ff9626, 0 6px var(--ink);
+}
+.action:not(:disabled):is(:hover,:focus-visible) { scale: 1.055; translate: 0 -3px; filter: brightness(1.14) }
+.action:not(:disabled):active { scale: .97; translate: 0 4px }
+.action:disabled { cursor: wait; filter: saturate(.5) }
+.menu-buttons p, .back-title {
+  background: #131935ed;
+  padding: 8px 14px;
+  border-radius: 4px;
+  border: none;
+  color: white;
+  font-size: clamp(13px, 1.25vw, 18px);
+}
+.menu-buttons p { position: absolute; width: max-content; max-width: 100%; top: 105%; justify-self: center }
+.back-title:hover { color: var(--gold) }
+.arena-stamp {
+  position: absolute;
+  right: 4vw;
+  bottom: 5vh;
+  display: flex;
+  align-items: center;
+  gap: .55em;
+  background: var(--ink);
+  padding: .55em 1.2em;
+  font-size: clamp(14px, 1.4vw, 26px);
+  font-style: italic;
+  font-weight: 900;
+  text-transform: uppercase;
+  transform: rotate(-3deg);
+  box-shadow: 0 4px #fa5434;
+}
+.arena-stamp svg { color: var(--gold) }
+.brawl-menu dialog {
+  color: var(--paper);
+  background: #182241;
+  border: 4px solid #10152c;
+  border-radius: 18px;
+  box-shadow: inset 0 5px #344372, 0 8px #10152c;
+  width: min(420px, 76vw);
+  max-height: 78vh;
+  padding: clamp(16px, 3vh, 32px);
+}
+.brawl-menu dialog::backdrop { background: #09142db8; backdrop-filter: blur(7px) }
+.brawl-menu dialog header, .brawl-menu dialog label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #ffffff29;
+  padding: 1.9vh 0;
+  font-weight: 700;
+}
+.brawl-menu dialog header { padding-top: 0 }
+.brawl-menu dialog h2 { font-size: 32px; color: var(--gold); margin: 0; font-weight: 1000; text-transform: uppercase; font-style: italic }
+.brawl-menu dialog header button { background: none; border: none; font-size: 25px; color: white }
+.brawl-menu input { accent-color: var(--gold); width: 22px; height: 22px }
+.brawl-menu input[type=range] { width: 100% }
+.brawl-menu select { padding: 6px 15px; font: inherit; background: #101933; border-radius: 5px; color: white }
+.brawl-menu details { margin: 2vh 0; font-weight: 700 }
+.brawl-menu dl { display: grid; grid-template-columns: auto 1fr; font-size: 14px; gap: 8px 16px }
+.brawl-menu dt, .brawl-menu output { color: var(--gold) }
+.brawl-menu dd { margin: 0; font-weight: 500 }
+.brawl-menu dialog .action { width: 94%; height: 54px; margin: 2vh auto 8px; font-size: 24px }
+@media (max-aspect-ratio: 1/1) {
+  .menu-stack { width: min(85vw, 75vh); left: 50%; top: 44% }
+  .menu-buttons { min-width: 205px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brawl-menu * { animation: none; transition: none }
+}

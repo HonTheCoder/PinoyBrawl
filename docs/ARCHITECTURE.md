@@ -2,13 +2,36 @@
 
 The root Vite app loads the playground through `src/main.ts`. The playground runs locally in a desktop browser.
 
+## Milestone 1F ownership
+
+The public route loads Bulalo Breakdown, the base humanoid and the hybrid controller. The title is a snapshot drawn with the same scene and camera. It refreshes on resize or a settings change. Play acquires the pointer. After capture loss one fixed step processes cleanup before local suspension. Returning to the title resets the controller and the original prop transforms in the resident world. No public scene switch or debug override is read in production.
+
+| State | Body and movement authority | Balance and pose |
+| --- | --- | --- |
+| GROUNDED_ACTIVE | Kinematic capsule, walk, sprint or jump | Gait mixer and active facing |
+| AIRBORNE_ACTIVE | Capsule, gravity and reduced steering | Air pose |
+| REACHING | Locomotion capsule for loose loads, active jointed body during a pending wrist handoff | Independent hand targets, upper body balance during a physical seek |
+| ANCHORED_HANG | Supported jointed body or dynamic practice capsule, gravity and WASD | Taut arm support, torso and pelvis drives, leg bracing |
+| ACTIVE_CLIMB | Same support during a reel, checked capsule route during deck transfer | Load transfer and ledge blend |
+| STUMBLE | Released jointed body in free fall | Passive articulation until a clear recovery is available |
+| FULL_RAGDOLL | Knockdown momentum, gravity and contacts | No steering or active balance, passive joint resistance and limits |
+| RECOVERY | Jointed body until floor and capsule clearance are validated | Blend back to animation, then restore the capsule |
+
+The controller derives the state from the same locks, mode and ledge phase that own movement. The optional arm profile is a fixed measurement of the bind pose. Contact acquisition, physics and gameplay never read animated bone transforms. The GLB adapter rotates each rigid-length bone and reports shoulder, elbow or reach limits. See [1F measurements and test procedure](MILESTONE-1F.md).
+
 ## Character layers
 
 1. **Core controller** — Rapier resolves movement and contact for a position-based kinematic capsule. The controller owns acceleration, facing, grounding and jumping. Gravity drives dynamic props and is integrated for the kinematic player. The world runs at a fixed 60 Hz. The main loop limits catch-up after stalls and interpolates render transforms between steps.
 2. **Animated skeleton** — The placeholder is a hierarchy of Three.js groups with procedural movement on the hips, torso, head and limbs. It follows the controller's interpolated feet position and heading. The camera follows the same position and maintains its own mouse-driven orbit. A Rapier sphere cast shortens the orbit around geometry.
-3. **Physical hanging** — The player capsule temporarily acts as one locked-upright 65 kg dynamic body while anchored. A future jointed ragdoll can consume the fixed contacts, visual pose, and body momentum during handoff.
+3. **Physical hanging** — The standard playground switches to a dynamic 65 kg capsule. The hybrid prototype and Bulalo arena use the 11-body model described below. Only one controller owns the character at a time.
 
 World, player and prop colliders have separate interaction groups. Static geometry and dynamic props participate in character and camera queries. The player's own capsule is excluded from the camera query.
+
+## Input priority
+
+Each fixed step processes capture changes, reset, invalidation and knockdown first. Existing suspension or recovery consumes jump and F input, including the final release step. A new mouse grip blocks pickup, and an existing F session reserves both hands. A grounded, unanchored player can sprint. WASD steers relative to camera yaw in both modes.
+
+Only the previous step's confirmed supports that remain held and valid can spend a Shift drag. Camera pitch feeds aim separately. Releasing the final grip clears pending input, and grounding comes from contact or a checked recovery. The HUD separates active upward force above body weight from total tension. See [1E.1 measurements and QA](MILESTONE-1E.1.md).
 
 ## Physics-assisted sticky hands
 
@@ -16,7 +39,7 @@ Each hand acquires a prop or an explicitly registered static surface within 1.2 
 
 An obstructed grip applies no force or support and keeps its contact point. It resumes when the path clears. Invalid targets, reset, input interruption, or a critical physics failure can release a grip. The HUD shows the reason. Forced safety releases require a fresh press and a 0.5 s cooldown.
 
-Holding either mouse button turns the character toward the camera aim along the shortest yaw arc. The yaw cap is 5 rad/s for manual aiming and 2.8 rad/s toward an anchored wall face. Camera-relative WASD is independent of body facing. A Rapier ray stops empty-hand reach short of solids. With a prop grip attached, camera yaw rotates its goal around the player and camera pitch raises or lowers it. The solver damps against actual rigid-body point velocity. Rapier resolves collisions using the resulting body motion.
+Empty arms follow aim within shoulder limits. Orbit does not turn an idle character. Body heading follows travel, a load's physical bearing (up to 5 rad/s) or a supporting surface (up to 2.8 rad/s). Camera-relative WASD is independent of body facing. A Rapier ray stops empty-hand reach short of solids. With a prop grip attached, camera yaw rotates its goal around the player and camera pitch raises or lowers it. The solver damps against actual rigid-body point velocity. Rapier resolves collisions using the resulting body motion.
 
 The hands keep separate contact anchors. Two hands on one body share its load and one force and torque budget. A lift adds weight support and moves the impulse application point toward the center of mass, leaving the visual hand on the surface. A horizontal reaction of up to 100 N feeds collision-resolved player movement, corresponding to at most 0.5 m/s of additional horizontal movement. Releasing either hand applies no extra impulse. The carry reservation masks the manual hands, and manual targeting excludes the F-carried prop. Both systems apply their impulses through the same prop physics helper.
 
@@ -27,11 +50,11 @@ Manual settings are in `src/interactions/stickyTuning.ts`.
 | Empty reach | 0.86 m, with 0.045 m clearance at a solid |
 | Grip reach and timing | 1.2 m per hand, 0.15 s acquisition, 0.5 s forced-release cooldown |
 | Manual goal | 0.76 m initial resting reach, 0.85 m elevation gain plus up to 0.45 m lift offset |
-| Lift assist | Ramps over aim Y 0.015–0.145, offsets up to 92% of weight, reduces the force lever by up to 90% |
+| Lift assist | Ramps over aim Y 0.015–0.145, offsets up to 92% of weight, reduces the force lever by up to 96% |
 | Spring | 420 N/m, damping ratio 0.75 against the hand's share of the mass |
-| Force | 145 N per hand and 220 N combined during ordinary dragging. Two hands lifting one carryable prop use up to its mass × (gravity + lift acceleration), capped at 1,050 N. Lift acceleration tapers from 4.5 m/s² at 12 kg to 1.95 m/s² at 58 kg. |
-| Body and torque caps | 16 m/s² force-to-mass limit, 65 N·m per hand, 85 N·m summed on one prop, also bounded by the prop's smallest principal inertia times 40 rad/s² |
-| Goal rates | Light 4.2 rad/s and 3.2 m/s, medium 3.2 rad/s and 2.5 m/s, heavy 2.2 rad/s and 1.8 m/s |
+| Force | 145 N per hand for ordinary loads. When weight exceeds that budget, a single grip scales toward 220 N at 38 kg with at most 55% directed upward. The shared drag limit is 220 N. Paired lift uses up to mass × (gravity + lift acceleration), capped at 1,050 N. Lift acceleration tapers from 5.1 m/s² at 12 kg to 1.95 m/s² at 38 kg. |
+| Body and torque caps | 16 m/s² force-to-mass limit, 65 N·m per hand, 85 N·m summed on one prop, also bounded by the prop's smallest principal inertia times 40 rad/s². Torques adding spin taper away from 3 to 6 rad/s. |
+| Goal rates | Light 3.6 rad/s and 3 m/s, medium 2.8 rad/s and 2.45 m/s, heavy 2.05 rad/s and 1.8 m/s |
 | Load handling | Two-hand carrying accepts registered dynamic props up to 75 kg unless marked non-carryable. Two-hand acceleration and turning taper by up to 42% from 25 to 75 kg. |
 
 The pose layer blends each arm toward its independent empty reach, grip socket, or carry socket over the existing procedural animation. The targeting interface publishes world points and prop-local anchors for a future GLB hand IK or ragdoll adapter. A future ragdoll can invalidate the ownership states before taking control of the pose and body motion.
@@ -46,16 +69,16 @@ Only tagged playground colliders participate. The practice wall, ledge, railing,
 
 The same capsule switches from position-based kinematic locomotion to a locked-upright dynamic body with at least one usable surface anchor. Rapier gravity, contacts, and continuous collision detection own its motion. Ground snap and character-controller push assistance are idle during the dynamic phase. Cable tension is a unilateral spring-damper and shares a 780 N single-hand or 1,320 N two-hand budget. WASD applies separate bounded steering. Floor bracing uses low contact friction. Releasing the final grip or entering the checked ledge route returns the capsule to kinematic ownership with its actual position and velocity.
 
-Looking down reels in the cables to pull up. Looking up pays them out so gravity can lower the body. Holding near level keeps each cable length. Near the wall the force is redirected toward its clearance plane. On a climbable face, the highest hand sets the current braking height, up to the fixed height limit of the structure. Each climbing cable can take up to 780 N within the shared 1,320 N budget. Between 0.14 and 0.40 m of height difference, gravity compensation shifts progressively toward the upper grip. The lower grip stays attached and can catch a fall once its shoulder drops below it. Briefly take one hand off and anchor it higher to continue gaining height.
+Mouse deltas always orbit the camera. A held Shift key and a solver-confirmed fixed grip also route vertical deltas into a signed reel command. A downward stroke shortens the target and an upward stroke pays out line. Shift release, lost support, reset or lost capture clears the command. Gravity, contacts and passive tension still act at rest. Near the wall the force is redirected toward its clearance plane. On a climbable face, the highest hand sets the current braking height, up to the fixed height limit of the structure. Each climbing cable can take up to 780 N within the shared 1,320 N budget. Between 0.14 and 0.40 m of height difference, gravity compensation shifts progressively toward the upper grip. The lower grip stays attached and can catch a fall once its shoulder drops below it. Briefly take one hand off and anchor it higher to continue gaining height.
 
-Any tagged surface with a configured standing height can offer a ledge transition. The step-up platform and climbing block both use it. With both hands in the upper 0.40 m of the same face, look down and move toward the surface. The controller checks the upward and inward capsule sweeps and verifies deck support with a downward ray. The capsule rises outside the lip at up to 0.84 m/s, crosses at up to 1.08 m/s with 0.065 m of feet clearance, then settles onto the deck. The route accelerates and brakes at up to 3.6 m/s² and retries clearance after 0.25 s if the path is blocked. Per-tick movement still goes through Rapier. Either hand remains attached until released, and releasing both hands restores ordinary movement from the collision-resolved position.
+Any tagged surface with a configured standing height can offer a ledge transition. The step-up platform and climbing block both use it. With both hands in the upper 0.40 m of the same face, move toward the surface and initiate a Shift-drag down. Once started, the checked transfer continues while a hand remains attached. The controller checks the upward and inward capsule sweeps and verifies deck support with a downward ray. The capsule rises outside the lip at up to 0.84 m/s, crosses at up to 1.08 m/s with 0.065 m of feet clearance, then settles onto the deck. The route accelerates and brakes at up to 3.6 m/s² and retries clearance after 0.25 s if the path is blocked. Per-tick movement still goes through Rapier. Either hand remains attached until released, and releasing both hands restores ordinary movement from the collision-resolved position.
 
 Hand aim and view pitch both reach 87° up or down at 0.0025 rad per mouse pixel (about 0.143°). The camera sphere sweep shortens the boom at the floor, walls, and overhead geometry while keeping the aim direction unchanged.
 
 | Hanging setting | Initial tuning |
 | --- | --- |
 | Nominal body mass and support budget | 65 kg, 780 N on one hand and 1,320 N on two hands |
-| Line length and pitch dead zone | 0.41–1.16 m, with shortening/lengthening starting above/below aim Y ±0.12 |
+| Cable length and input | 0.41–1.16 m. The input budget allows 210 px per second of reel input, capped at 1.5 s, with a 90 ms ramp. Response fades in between 0.12 and 0.70 command magnitude. |
 | Shortening and lowering rates | 0.55 m/s one-hand pull, 0.92 m/s two-hand pull, 0.82 m/s lowering |
 | Swing | 7 m/s² camera-relative input, with extra braking above 3.3 m/s |
 | Damping and reel | Horizontal damping 0.32 s⁻¹ one hand or 0.58 s⁻¹ two hands, 0.7 s⁻¹ vertical damping, and a 7.2 m/s² reel acceleration cap |
@@ -70,11 +93,11 @@ Use `?hybrid=1` on the development server to compare the prototype with the stan
 
 The 65 kg body distributes mass across the pelvis (15 kg), torso (22 kg), head (4 kg), upper arms (3 kg each), forearms (2 kg each), thighs (5 kg each), and shins (2 kg each). Spherical joints connect the spine, neck, hips, and shoulders. Elbows and knees are revolute joints with limited flexion. Hip, spine, neck, and shoulder posture uses bounded angular impulses. The body uses eight extra solver iterations. The colliders contact the environment and props, with self-contact filtered out. This keeps the single humanoid from fighting its own colliders during tightly folded poses.
 
-Each wrist reaches a fixed world-space grip using bounded wrist and elbow impulses. The wrist socket sits 0.045 m out from the palm contact so the forearm collider has room along the face. A spherical world joint establishes support within 0.055 m of the socket. Pull force ramps in over the first 0.13 s of a new hold. A wrist that cannot settle within 1.4 s releases the pending target and can retry after the button is released. Surface selection uses the physics body's shoulders and head, with a 1.114 m reach. The supporting grip holds its pull length while the free hand reaches. The pull drive shortens the shoulder-to-wrist target length down to 0.32 m and applies opposing impulses to the torso and wrist. It keeps the existing 780 N per-hand and 1,320 N combined budgets. Gravity acts on the pelvis and limbs independently. WASD applies bounded, camera-relative steering to the pelvis and torso. Ledge traversal reuses the capsule-clearance sweeps and resumes the capsule only through the checked route.
+Each wrist reaches a fixed world-space grip using bounded wrist and elbow impulses. The wrist socket sits 0.045 m out from the palm contact so the forearm collider has room along the face. A spherical world joint establishes support within 0.055 m of the socket. Pull force ramps in over the first 0.13 s of a new hold. A wrist that cannot settle within 1.4 s releases the pending target and can retry after the button is released. Surface selection uses the physics body's shoulders and head, with a 1.114 m reach. The supporting grip holds its length during free-look, including when the second hand seeks a higher point. The pull drive shortens the shoulder-to-wrist target length down to 0.32 m and applies opposing impulses to the torso and wrist. It keeps the existing 780 N per-hand and 1,320 N combined budgets. Gravity acts on the pelvis and limbs independently. WASD applies bounded, camera-relative steering to the pelvis and torso. Ledge traversal reuses the capsule-clearance sweeps and resumes the capsule only through the checked route.
 
 A confirmed contact with a moving prop of at least 8 kg can trigger knockdown when the prop is moving at 2.6 m/s or more and the relative closing speed exceeds 3 m/s. K can trigger the same handoff in the prototype. Grip joints, reserved hands, and charge are cleared before the next simulation step. After a fall, the floor and standing capsule clearance must both be valid. If the current spot is blocked, the body can shift toward an adjacent clear spot within 0.40 m using bounded horizontal impulses. The view blends toward standing before the controller resumes. Recovery stays pending when there is no safe standing space.
 
-The physics part names, world transforms, and grip anchors are independent of GLB assets. A future rig can map these transforms to named bones and use the wrist contact points for IK. The prototype displays simplified meshes and seeds the physics pose from the controller's heading, acceleration lean, and momentum. Per-bone pose capture and a continuous articulated mantle remain future work.
+The physics part names, world transforms, and grip anchors are independent of GLB assets. The base humanoid maps these transforms to named bones and uses wrist contact points for IK. The prototype displays simplified meshes and seeds the physics pose from the controller's heading, acceleration lean, and momentum. Per-bone pose capture and a continuous articulated mantle remain future work.
 
 ## Prop carry and charged throws
 
@@ -110,6 +133,6 @@ The prototype uses Three.js Y-up, one world unit per meter, local +Z visual forw
 
 The placeholder uses independent `LeftHandAnchor` and `RightHandAnchor` groups on the animated arms. A shared GLB rig can map these sockets to hand bones for cosmetic attachments and future interactions. Bind imported clips to the visual rig under the controller root. The prototype expects controller-driven translation, so authored root motion will need to be extracted or kept in place. Keep the collider dimensions independent of meshes, socket positions and cosmetics.
 
-## Physics repair regression
+## Physics regressions
 
-Run `node --test tests/physics-repair.test.mjs` with Node 24. Set `PINOY_PHYSICS_TRACE=1` to emit the per-tick carry ownership and vertical movement records used by the assertions.
+Run `node --test tests/*.test.mjs` with Node 24. The intentional climb suite feeds input events through the camera and both solvers. The older physics fixtures pass a signed reel value directly to the controller. Set `PINOY_PHYSICS_TRACE=1` to emit the per-tick carry and vertical motion records from the physics repair suite.

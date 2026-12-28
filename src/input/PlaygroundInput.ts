@@ -1,4 +1,7 @@
+import { STEP_SECONDS } from '../physics/playgroundPhysics.ts'
+
 const MOVEMENT_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space'])
+export const DRAG_TUNING = { pixelsPerSecond: 210, maxSeconds: 1.5, rampSeconds: 0.09 } as const
 
 export type PlayerInput = {
   forward: number
@@ -26,7 +29,10 @@ export type CarryInput = {
 export class PlaygroundInput {
   private readonly listeners = new AbortController()
   private readonly keys = new Set<string>()
-  private readonly sample: PlayerInput = { forward: 0, right: 0, sprint: false, jump: false }
+  private readonly sample = { forward: 0, right: 0, sprint: false, jump: false, shift: false, reelIntent: 0 }
+  private support = 0
+  private dragSeconds = 0
+  private strength = 0
   private jumpPressed = false
   private grabHeld = 0
   private grabReleased = 0
@@ -54,6 +60,7 @@ export class PlaygroundInput {
       this.grabReleased |= this.grabHeld
       this.grabHeld = 0
       this.grabBlocked = 0
+      this.setSupport(0)
       this.cancelCarryPress()
     }
     this.release = () => {
@@ -71,18 +78,27 @@ export class PlaygroundInput {
         if (!options.signal.aborted) onCaptureError()
       }
     }, options)
-    document.addEventListener('pointerlockchange', () => {
+    this.syncCapture = () => {
       const active = document.pointerLockElement === canvas
+      if (active === this.grabSample.active) return
       this.grabSample.active = active
       if (!active) reset('Pointer lock lost')
       onCapture(active)
       if (!active && document.hasFocus() && !document.pointerLockElement) {
         captureButton.focus({ preventScroll: true })
       }
-    }, options)
+    }
+    document.addEventListener('pointerlockchange', this.syncCapture, options)
     document.addEventListener('pointerlockerror', onCaptureError, options)
     document.addEventListener('mousemove', (event) => {
-      if (document.pointerLockElement === canvas) onLook(event.movementX, event.movementY)
+      if (document.pointerLockElement !== canvas) return
+      onLook(event.movementX, event.movementY)
+      if (!(this.support & this.grabHeld) || !this.shiftHeld || !event.movementY) return
+      // Positive reel pays out line. Reversing direction cancels the previous stroke.
+      const seconds = -event.movementY / DRAG_TUNING.pixelsPerSecond
+      if (seconds * this.dragSeconds < 0) this.clearDrag()
+      this.dragSeconds = Math.max(-DRAG_TUNING.maxSeconds,
+        Math.min(DRAG_TUNING.maxSeconds, this.dragSeconds + seconds))
     }, options)
     document.addEventListener('mousedown', (event) => {
       const hand = event.button === 0 ? LEFT_GRAB : event.button === 2 ? RIGHT_GRAB : 0
@@ -95,6 +111,7 @@ export class PlaygroundInput {
       this.grabReleased |= this.grabHeld & hand
       this.grabHeld &= ~hand
       this.grabBlocked &= ~hand
+      this.setSupport(this.support & ~hand)
     }, options)
     document.addEventListener('contextmenu', (event) => {
       if (document.pointerLockElement === canvas) event.preventDefault()
@@ -117,6 +134,7 @@ export class PlaygroundInput {
     }, options)
     window.addEventListener('keyup', (event) => {
       this.keys.delete(event.code)
+      if (!this.shiftHeld) this.clearDrag()
       if (event.code !== 'KeyF' || this.carryPressedAt === null) return
       if (document.pointerLockElement === canvas) {
         this.carryReleasedSeconds = (performance.now() - this.carryPressedAt) / 1000
@@ -130,17 +148,45 @@ export class PlaygroundInput {
   }
 
   private readonly release: () => void
+  private readonly syncCapture: () => void
 
-  read(): PlayerInput {
+  private get shiftHeld() {
+    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')
+  }
+
+  private clearDrag() {
+    this.dragSeconds = this.strength = 0
+  }
+
+  // Only solver-confirmed supports can collect input between fixed steps.
+  setSupport(mask: number) {
+    if (!(mask & this.support)) this.clearDrag()
+    this.support = mask
+  }
+
+  read(grounded: boolean, anchored: boolean, validHands: number) {
+    this.setSupport(this.support & validHands)
     this.sample.forward = Number(this.keys.has('KeyW')) - Number(this.keys.has('KeyS'))
     this.sample.right = Number(this.keys.has('KeyD')) - Number(this.keys.has('KeyA'))
-    this.sample.sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')
-    this.sample.jump = this.jumpPressed
+    this.sample.shift = this.shiftHeld
+    this.sample.sprint = this.shiftHeld && !anchored && grounded
+    this.sample.jump = this.jumpPressed && !anchored
+    this.sample.reelIntent = 0
+    if (this.support && anchored && this.shiftHeld && this.dragSeconds) {
+      this.strength = Math.min(1, this.strength + STEP_SECONDS / DRAG_TUNING.rampSeconds)
+      const amount = Math.min(Math.abs(this.dragSeconds), this.strength * STEP_SECONDS) * Math.sign(this.dragSeconds)
+      this.sample.reelIntent = amount / STEP_SECONDS
+      this.dragSeconds -= amount
+      if (!this.dragSeconds) this.strength = 0
+    } else this.clearDrag()
     this.jumpPressed = false
     return this.sample
   }
 
   readGrabs(reservedHands = 0): GrabInput {
+    // Chrome may deliver a fresh key tap and a frame before pointerlockchange.
+    // Use the same capture state for buttons, F and movement on that frame.
+    this.syncCapture()
     this.grabBlocked |= this.grabHeld & reservedHands
     this.grabSample.held = this.grabHeld & ~this.grabBlocked
     this.grabSample.released = this.grabReleased

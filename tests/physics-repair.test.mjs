@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { ARM_LIMITS, PlaceholderRig } from '../src/animation/PlaceholderRig.ts'
-import { OrbitCamera } from '../src/camera/OrbitCamera.ts'
+import { BOOM, OrbitCamera } from '../src/camera/OrbitCamera.ts'
 import { PlayerController } from '../src/characters/PlayerController.ts'
 import { PropCarry } from '../src/interactions/PropCarry.ts'
 import { PropTargeting } from '../src/interactions/PropTargeting.ts'
@@ -311,6 +311,15 @@ test('actual camera viewing reaches both poles safely across floor and elevated 
         orbit.update(camera, world, vector(9.5, y, 3), STEP_SECONDS)
         const desired = orbit.aimDirection(new Vector3())
         assert(Math.abs(desired.y) > 0.997)
+        // Raw aim changes on the input event. The rendered boom traverses
+        // the arc between poles instead of jumping across the character.
+        for (let i = 0; i < 60; i++) {
+          const before = camera.getWorldDirection(new Vector3())
+          orbit.update(camera, world, vector(9.5, y, 3), STEP_SECONDS)
+          assert(before.angleTo(camera.getWorldDirection(new Vector3())) <= BOOM.turnRate * STEP_SECONDS + 1e-6)
+          assert(camera.position.y > 0.15)
+          assert(orbit.aimDirection(new Vector3()).equals(desired))
+        }
         assert(camera.getWorldDirection(new Vector3()).dot(desired) > 0.999)
         assert(camera.position.y > 0.15)
       }

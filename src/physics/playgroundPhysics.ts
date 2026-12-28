@@ -9,8 +9,8 @@ const PROP = 0b100
 const groups = (membership: number, filter: number) => (membership << 16) | filter
 
 export const PLAYER_GROUPS = groups(PLAYER, WORLD | PROP)
-const WORLD_GROUPS = groups(WORLD, PLAYER | PROP)
-const PROP_GROUPS = groups(PROP, WORLD | PLAYER | PROP)
+export const WORLD_GROUPS = groups(WORLD, PLAYER | PROP)
+export const PROP_GROUPS = groups(PROP, WORLD | PLAYER | PROP)
 export const PROP_MOTION_QUERY_GROUPS = PROP_GROUPS
 export const CAMERA_GROUPS = groups(PLAYER, WORLD | PROP)
 export const GRAB_QUERY_GROUPS = groups(PLAYER, WORLD | PROP)
@@ -23,7 +23,11 @@ type Box = {
   grip?: { label: string; kind: 'Wall' | 'Ledge' | 'Railing'; maxFeetY: number; climbable?: boolean; standTop?: number }
 }
 
-export type GrabbableSurface = NonNullable<Box['grip']> & { collider: RAPIER.Collider }
+export type GrabbableSurface = NonNullable<Box['grip']> & {
+  collider: RAPIER.Collider
+  // A single structural mesh can contain several faces and different deck heights.
+  probeFaces?: boolean
+}
 
 export const FLOOR_SIZE = 40
 export const FIXED_BOXES: readonly Box[] = [
@@ -77,9 +81,14 @@ function boxCollider([width, height, depth]: Box['size']) {
   return RAPIER.ColliderDesc.cuboid(width / 2, height / 2, depth / 2)
 }
 
-export function createPhysics() {
+export function createWorld() {
   const world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 })
   world.timestep = STEP_SECONDS
+  return world
+}
+
+export function createPhysics() {
+  const world = createWorld()
   world.createCollider(
     boxCollider([FLOOR_SIZE, 0.5, FLOOR_SIZE]).setTranslation(0, -0.25, 0)
       .setCollisionGroups(WORLD_GROUPS).setFriction(0.85),
@@ -89,7 +98,10 @@ export function createPhysics() {
     const collider = world.createCollider(
       boxCollider(size).setTranslation(...position).setCollisionGroups(WORLD_GROUPS),
     )
-    if (grip) surfaces.push({ ...grip, collider })
+    surfaces.push(grip ? { ...grip, collider } : {
+      label: 'Fixed structure', kind: 'Wall', climbable: true, collider,
+      maxFeetY: position[1] + size[1] / 2 - 0.68,
+    })
   }
   const props: GrabbableProp[] = PROP_BOXES.map(({ position, size, label, mass, carryable = true }) => {
     const body = world.createRigidBody(

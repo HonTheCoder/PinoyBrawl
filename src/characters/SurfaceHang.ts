@@ -65,17 +65,19 @@ export class SurfaceHang {
   private readonly impulse = new Vector3()
   private reelSpeed = 0
 
+  get mantleProgress() { return this.ledge.progress }
   get ledgePhase() { return this.ledge.phase }
+  get supportHands() { return Number(!!this.left.target) | (Number(!!this.right.target) << 1) }
   get ledgeBlocked() { return this.ledge.blocked }
   get standingDeck() { return this.ledge.standingDeck }
   get loadBias() { return (this.left.load - this.right.load) / Math.max(1, this.left.load + this.right.load) }
 
-  move(input: PlayerInput, yaw: number, elevation: number, pose: InteractionPose,
+  move(input: PlayerInput, yaw: number, reelIntent: number, pose: InteractionPose,
     left: SurfaceTarget | null, right: SurfaceTarget | null, checkLedgePath?: CheckLedgePath) {
     this.setLine(this.left, left, pose)
     this.setLine(this.right, right, pose)
     this.count = Number(Boolean(left)) + Number(Boolean(right))
-    const step = this.ledge.move(input, yaw, elevation, pose.position, left, right, checkLedgePath)
+    const step = this.ledge.move(input, yaw, reelIntent, pose.position, left, right, checkLedgePath)
     if (step) {
       this.left.load = 0
       this.right.load = 0
@@ -88,10 +90,11 @@ export class SurfaceHang {
     const dt = STEP_SECONDS
     const pullSpeed = this.count === 2 ? HANG_TUNING.twoHandPullSpeed : HANG_TUNING.oneHandPullSpeed
     const threshold = HANG_TUNING.directionThreshold
-    const shorten = MathUtils.smoothstep(-elevation, threshold, 0.7) * pullSpeed
-    const lengthen = MathUtils.smoothstep(elevation, threshold, 0.7) * HANG_TUNING.lowerSpeed
+    const shorten = MathUtils.smoothstep(-reelIntent, threshold, 0.7) * pullSpeed
+    const lengthen = MathUtils.smoothstep(reelIntent, threshold, 0.7) * HANG_TUNING.lowerSpeed
     const reelStep = HANG_TUNING.reelAcceleration * dt
-    this.reelSpeed += MathUtils.clamp(lengthen - shorten - this.reelSpeed, -reelStep, reelStep)
+    if (!shorten && !lengthen) this.reelSpeed = 0
+    else this.reelSpeed += MathUtils.clamp(lengthen - shorten - this.reelSpeed, -reelStep, reelStep)
     this.pulling = 'Holding'
     for (const line of this.lines) {
       if (!line.target) continue

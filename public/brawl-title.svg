@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 431" role="img" aria-label="Pinoy Brawl">
+ <defs>
+  <linearGradient id="cream" x2="0" y2="1"><stop stop-color="white"/><stop offset=".67" stop-color="#fff9d4"/><stop offset="1" stop-color="#ffc864"/></linearGradient>
+  <linearGradient id="mango" x2=".08" y2="1"><stop stop-color="#fff684"/><stop offset=".38" stop-color="#ffcf20"/><stop offset=".8" stop-color="#ff9c12"/><stop offset="1" stop-color="#fa5c18"/></linearGradient>
+  <path id="star" d="M0-19 5-6 20-6 8 3 12 17 0 9-12 17-8 3-20-6-5-6Z"/>
+  <path id="ray" d="M-7-48-10-72 0-85 10-72 7-48Z M-14-47-19-68-14-72-10-48Z M14-47 19-68 14-72 10-48Z"/>
+  <g id="pinoy" fill-rule="evenodd">
+   <path d="M0 121 4 0 80 0 96 15 94 70 77 87 39 86 38 121Z M40 29 39 58 58 57 59 29Z"/>
+   <path d="M105 1 143-1 141 121 102 121Z"/>
+   <path d="M153 0 190 1 220 58 218-2 254-3 252 121 217 120 188 63 188 121 151 122Z"/>
+   <path d="M263 16 282-2 348-3 365 14 363 104 346 121 278 122 261 105Z M301 29 299 91 325 91 326 28Z"/>
+   <path d="M365-5 409-6 424 43 444-8 487-11 441 73 441 120 401 121 402 73Z"/>
+  </g>
+  <g id="brawl" fill-rule="evenodd">
+   <path d="M0-5 94-3 111 12 111 51 99 64 112 76 110 119 94 135 0 142Z M43 28 43 51 68 51 68 28Z M43 80 43 104 68 103 68 80Z"/>
+   <path d="M120-3 214-1 232 14 232 68 215 84 239 131 189 131 172 90 164 90 164 132 120 134Z M164 30 164 59 188 59 188 30Z"/>
+   <path d="M234 131 266 0 331 0 360 130 314 130 311 108 283 108 279 131Z M289 78 306 78 298 31Z"/>
+   <path d="M340 0 385-1 392 77 410 0 445-1 456 80 468-3 510-5 480 133 433 131 424 76 408 131 364 130Z"/>
+   <path d="M516-5 563-9 557 100 601 98 595 143 505 135Z"/>
+  </g>
+  <g id="words">
+   <use href="#pinoy" transform="translate(61 28)"/>
+   <use href="#brawl" transform="translate(0 147)"/>
+  </g>
+ </defs>
+ <g transform="translate(343 91)" fill="#ffd02b"><circle r="43"/>
+  <use href="#ray"/><use href="#ray" transform="rotate(45)"/><use href="#ray" transform="rotate(-45)"/>
+ </g>
+ <g transform="translate(55 84) rotate(-5 260 146) skewX(-11)" stroke-linejoin="round">
+  <path fill="#e73e27" stroke="#131936" stroke-width="10" d="M20 105-13 32 72 74 61 18 179 102 475 90 585 13 564 72 623 36 570 166 559 291 460 278 420 324 332 292 240 326 184 286 64 315Z"/>
+  <g fill="#161930" stroke="#161930"><use href="#words" stroke-width="33" y="15"/><use href="#words" stroke-width="29"/></g>
+  <use href="#words" y="9" fill="#be3021" stroke="#be3021" stroke-width="7"/>
+  <use href="#words" stroke="#121935" fill="#131936" stroke-width="13"/>
+  <use href="#pinoy" transform="translate(61 28)" fill="url(#cream)"/>
+  <use href="#brawl" transform="translate(0 147)" fill="url(#mango)"/>
+  <g fill="#fff4a2"><path d="M1 142 94 144 100 150 6 149 0 204Z M120 144 214 146 220 152 125 151 120 204Z M266 147 331 147 326 153 269 153 248 223Z M516 142 563 138 558 145 521 149 511 225Z"/></g>
+  <g fill="#ffd732" stroke="#161930" stroke-width="5">
+   <use href="#star" transform="translate(26 91) rotate(-14)"/>
+   <use href="#star" transform="translate(547 77) rotate(12)"/>
+   <use href="#star" transform="translate(295 312) scale(1.25)"/>
+  </g>
+ </g>
+</svg>
