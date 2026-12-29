@@ -31,7 +31,7 @@ After pickup the weapon uses the faster swing drive for 18 ticks to draw the han
 
 `Banter` consumes contact events with the actor and item that caused the reaction. A swing or throw sets up a short exchange. Only a confirmed hit or block can queue a reply. Bare-hand hits can alternate a short clip with an original aside. The match clock drives these windows, while one audio source at a time plays the corresponding part of a local recording. The pause and rematch paths stop any voice and clear captions.
 
-The optional local soundboard is served from the host's application data directory through the loopback-only dev and preview middleware in `vite.config.mjs`. The library contains the argument, reaction sprite and Nani victory audio. Only original stings are imported as game assets. See [playtest and release notes](PLAYTEST.md) for trigger timing and rights review.
+The soundboard and four victory themes live in `src/assets/audio`. Vite bundles the same files on every host. The intro and fight chant each wait for their own recording to decode. See [playtest and release notes](PLAYTEST.md) for trigger timing and rights review.
 
 `RoundShow` renders the cast and cutaway props without ticking Rapier. `ShowTiming.ts` sets the server and client schedule. Solo holds the first shot during a cold audio decode. Online clients seek to the shared scene time and send one skip vote per seat. `Portrait.ts` removes raised facial overlays once per shared mesh and projects character artwork in bind space. Per-fighter uniforms drive blinks and speech from the recording. Bulalord always leads the complaint. A guest rig fills the role when needed.
 

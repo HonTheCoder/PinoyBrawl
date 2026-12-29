@@ -59,17 +59,13 @@ try {
   await voices.uncheck()
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('pinoy-brawl.settings.1')).voices), false)
   await voices.check()
-  let board = false
-  if (await page.locator('.sound-test').count()) {
-    await button('Test voice').click()
-    await page.waitForSelector('.sound-test:enabled')
-    const status = await page.locator('.test-line span').innerText()
-    board = status.includes('3/3')
-    console.log(status)
-    if (process.env.BRAWL_REQUIRE_VOICES) assert(board)
-    if (board) assert(await page.evaluate(() => window.takes.some(t => t.offset > 0)))
-    await page.evaluate(() => { window.takes = [] })
-  }
+  await button('Test voice').click()
+  await page.waitForSelector('.sound-test:enabled')
+  const status = await page.locator('.test-line span').innerText()
+  assert.match(status, /3\/3/)
+  console.log(status)
+  assert(await page.evaluate(() => window.takes.some(t => t.offset > 0)))
+  await page.evaluate(() => { window.takes = [] })
   await page.locator('summary').click()
   await button('Brace · C').click()
   await page.keyboard.press('ControlLeft')
@@ -79,25 +75,21 @@ try {
   await button('Done').click()
   await button('Play').click()
   await page.waitForSelector('.cinematic:not([hidden])')
-  if (board) {
-    await page.waitForFunction(() => window.takes.length >= 3)
-    const cuts = await page.evaluate(() => window.takes)
-    assert.deepEqual(cuts.map(c => c.offset), [1.58,7.25,11.62])
-  }
+  await page.waitForFunction(() => window.takes.length >= 3)
+  const cuts = await page.evaluate(() => window.takes)
+  assert.deepEqual(cuts.map(c => c.offset), [1.58,7.25,11.62])
   await page.keyboard.press('Space')
+  await page.waitForFunction(() => window.takes.some(t => t.offset === 0))
+  const cues = await page.evaluate(() => window.takes.filter(c => c.offset === 0))
+  assert.equal(cues.length,1)
+  assert.equal(cues[0].duration,3.53)
+  assert.equal(cues[0].introVisible,false)
   await page.waitForFunction(() => !!window.replay)
-  if (board) {
-    await page.waitForFunction(() => window.takes.some(t => t.offset === 0))
-    const cues = await page.evaluate(() => window.takes.filter(c => c.offset === 0))
-    assert.equal(cues.length,1)
-    assert.equal(cues[0].duration,3.53)
-    assert.equal(cues[0].introVisible,false)
-  }
   assert(await page.evaluate(async () => {
     const { sound } = window.replay.match.effects
     await sound.loaded
     return sound.songs.length === 4 && sound.songs.every(s => s?.duration >= 7.4)
-      && (!sound.take || sound.take.duration >= 31.74) && (!sound.clip || sound.clip.duration > 22.6)
+      && sound.take?.duration >= 31.74 && sound.clip?.duration > 22.6 && sound.encore?.duration > 16
   }))
   const result = await page.evaluate(() => {
     // F uses elapsed keyboard time. Match the scripted frame clock so
@@ -351,7 +343,7 @@ try {
     const natural = level === 'Normal' && levels.length > 1
     if (!natural) await page.keyboard.press('Space')
     await page.waitForFunction(() => !!window.replay)
-    if (natural && board) {
+    if (natural) {
       await page.waitForFunction(() => window.takes.some(t => t.offset === 0))
       const cues = await page.evaluate(() => window.takes)
       assert.deepEqual(cues.map(c => c.offset), [1.58,7.25,11.62,0])

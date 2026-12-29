@@ -188,7 +188,7 @@ export class RoundShow {
     if (!this.opening || this.suspended) return false
     const previous = this.elapsed
     // Keep the cup in frame during a cold decode instead of cutting the
-    // first sentence. Continue with captions if local audio is unavailable.
+    // first sentence. Continue with captions if the intro audio is unavailable.
     if (this.waiting && now - this.start > 5000) {
       this.effects.sound.stopCommentary()
       this.start = now

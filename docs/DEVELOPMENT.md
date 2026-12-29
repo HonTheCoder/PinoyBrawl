@@ -8,7 +8,7 @@ If Vite reports “Found another Vite dev process for this project”, open the 
 
 Use Node 22.18+ with its built-in TypeScript support. Both `npm run dev` and `npm run preview` mount the room service on the same HTTP server at `/brawl`. A static copy of `dist` alone has no room service. After changes to server modules restart the Node process.
 
-1. Choose **Fighters** to inspect and select Nani, Buni, Nice or Bulalord. Drag the model to turn it and scroll to zoom. **Play** runs a local CPU duel. Choose Easy, Normal or Hard under **Settings → Solo CPU**. Verify optional local recordings with **Test voice**.
+1. Choose **Fighters** to inspect and select Nani, Buni, Nice or Bulalord. Drag the model to turn it and scroll to zoom. **Play** runs a local CPU duel. Choose Easy, Normal or Hard under **Settings → Solo CPU**. Verify the bundled recordings with **Test voice**.
 2. Open **Private Room** on two to four clients connected to the same server. Enter a nickname and select a fighter. One player selects **Gumawa ng room**. The others use the six-character code and **Sumali**.
 3. Each player clicks **Ready**. The host clicks **Simulan**. Once the arena loads, click **Laban!** to capture the pointer. Esc opens the room controls. Gameplay continues unless the host pauses. Results support a unanimous rematch or returning to the lobby.
 4. **Open mic** opts into voice. Select a microphone after granting permission, mute individual peers, or use the voice volume slider. M mutes your own mic when the key has no other binding. **Voice off** releases the microphone. Leaving the room also stops the tracks. Settings → Voices & meme clips controls game samples separately.
@@ -30,7 +30,7 @@ npm run build
 node tests/audio-build.mjs
 ```
 
-Use `node tests/duel.browser.mjs --levels` to run a full round on each CPU setting. Set `BRAWL_REQUIRE_VOICES=1` on a machine with the three local soundboard files to require audio checks.
+Use `node tests/duel.browser.mjs --levels` to run a full round on each CPU setting. The replay requires all three soundboard clips to decode.
 
 With the Vite dev server running, `node tests/duel.browser.mjs` runs a Chrome replay with document-local pointer capture. It checks legacy binding migration, forward brace and dodge, the fence jump, a running crate grab, weapon spawning, walis swings and crate damage. It also checks charged misses, recovery, the audio context, e-bike warning and damage, repeatable and final throws, CPU hand tracking, the first gust, pause and rematch. The other browser suites can use real pointer lock and move the system cursor even in headless mode. The scripts use `playwright-core` and accept the dev server URL through `BRAWL_URL`.
 
@@ -45,7 +45,7 @@ Use Play for a local round against the CPU. Use `/?scene=bulalo` on the dev serv
 - Tap Q or E for a punch. Alternate hands after contact for a three-hit combo. Hold either key for power and release to commit. Try a full charge into empty space, a wall and a braced opponent. Only the miss should cause an overstep. C or a legal V dodge cancels the windup.
 - Hold one mouse button on the other fighter and strike with the free hand. Hold both to lift and release both to throw. Brace with C and assist a safe recovery with R. The five combat bindings are editable under Settings → Controls. The browser reserves Ctrl+W to close the tab, so legacy Ctrl bindings automatically move to an unused letter.
 - Tap V with a movement direction to dodge, or tap V alone to step back. Check the narrow recharge strip under the balance meter. A dodge cannot pass through blocking geometry. Fighters can be hit during the step. Let go of an ordinary carried prop or grip before dodging. Equipped weapons can stay in hand.
-- Read [the playtest checklist](PLAYTEST.md) for the optional local audio library, complete intro, reply lines and result music. Land a bare-hand punch and watch for the other fighter to answer. Turn off Voices & meme clips and confirm that bubbles and impacts still work.
+- Read [the playtest checklist](PLAYTEST.md) for the bundled soundboard, complete intro, reply lines and result music. Land a bare-hand punch and watch for the other fighter to answer. Turn off Voices & meme clips and confirm that bubbles and impacts still work.
 - Swing past a fighter, then land a weapon hit after the first bubble clears. Only a hit or block earns a reply. Listen for different impact sounds from the plank, broom, slipper and dipper. Pause in the middle of a line and check that it stops.
 - Brace just before a frontal impact. A blue flash and Counter prompt mark a successful timed brace. Release C and immediately strike to use the counter window.
 - Aim down and strike a floor crate twice with E. It should split on the first blow and scatter on the second. Try the same with a low walis swing against a dining table. Rematch restores the furniture. The permanent walls, terrace tables and kitchen stock stay intact.

@@ -2,9 +2,9 @@ import { cuts } from '../combat/ShowTiming.ts'
 import type { Effect } from '../combat/Fighter.ts'
 import { calls, meme, type Call } from '../combat/Banter.ts'
 
-const localBoard = import.meta.env.DEV ? '/local-sounds/'
-  : document.querySelector<HTMLMetaElement>('meta[name="pb-board"]')?.content
-export const hasBoard = !!localBoard && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+const intro = new URL('../assets/audio/bulalo.mp3', import.meta.url)
+const reactions = new URL('../assets/audio/reactions.mp3', import.meta.url)
+const victory = new URL('../assets/audio/panalo.mp3', import.meta.url)
 const themes = [
   new URL('../assets/audio/Kampana.mp3', import.meta.url),
   new URL('../assets/audio/Kendeng.mp3', import.meta.url),
@@ -28,6 +28,8 @@ export class DuelSound {
   private enabled = true
   private generation = 0
   private loaded?: Promise<unknown>
+  private introReady?: Promise<void>
+  private reactionsReady?: Promise<void>
   get hasDialogue() { return !!this.clip }
   private loading = false
   get voices() { return this.enabled }
@@ -55,23 +57,22 @@ export class DuelSound {
     }
     const ctx = this.ctx
     void ctx.resume().catch(() => {})
-    if (!this.loading && (!this.loaded || hasBoard && (!this.clip || !this.take || !this.encore))) {
+    if (!this.loading && (!this.clip || !this.take || !this.encore || themes.some((_, i) => !this.songs[i]))) {
       this.loading = true
-      const load = async (url: URL | string) => {
+      const load = async (url: URL) => {
         try {
           const response = await fetch(url, { signal: AbortSignal.timeout(6000) })
           if (!response.ok || response.headers.get('content-type')?.includes('text/html')) return
           return await ctx.decodeAudioData(await response.arrayBuffer())
         } catch { return undefined }
       }
-      const track = (name: string) => load(localBoard + name + '.mp3')
+      // Slow downloads of victory music must not hold up the opening or the chant.
+      if (!this.clip) this.introReady = load(intro).then(buffer => { this.clip = buffer })
+      if (!this.take) this.reactionsReady = load(reactions).then(buffer => { this.take = buffer })
       this.loaded = Promise.all([
+        this.introReady, this.reactionsReady,
+        !this.encore && load(victory).then(buffer => { this.encore = buffer }),
         ...themes.map(async (url, i) => { this.songs[i] ??= await load(url) }),
-        ...(hasBoard ? [
-          !this.take && track('reactions').then(buffer => { this.take = buffer }),
-          !this.clip && track('bulalo').then(buffer => { this.clip = buffer }),
-          !this.encore && track('panalo').then(buffer => { this.encore = buffer }),
-        ] : []),
       ]).finally(() => { this.loading = false })
     }
   }
@@ -93,8 +94,8 @@ export class DuelSound {
   opening(seconds: number, serverClock = false, onStart?: () => void) {
     this.stopCommentary()
     const ctx = this.ctx, id = this.generation, at = performance.now()
-    if (!ctx || !hasBoard) { onStart?.(); return }
-    void Promise.all([this.loaded, ctx.resume()]).then(() => {
+    if (!ctx || !this.enabled) { onStart?.(); return }
+    void Promise.all([this.introReady, ctx.resume()]).then(() => {
       if (id !== this.generation) return
       // Local playback may wait for decoding. Rooms use server time.
       onStart?.()
@@ -110,8 +111,8 @@ export class DuelSound {
   startFight() {
     this.stopCommentary()
     const id = this.generation
-    if (!hasBoard || !this.enabled) return
-    void this.loaded?.then(() => {
+    if (!this.enabled) return
+    void this.reactionsReady?.then(() => {
       if (this.generation === id) this.say(this.take, 0, calls.awat[1], 0, .09)
     })
   }

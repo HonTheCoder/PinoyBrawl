@@ -4,7 +4,7 @@ This review follows [MasterGuide](../MasterGuide.txt) §§4–6, 15–21, 23, 29
 
 ## What to play
 
-1. Run `npm run dev`. Open the loopback address it prints. In **Settings**, choose a **Solo CPU** and click **Test voice** with voices on. On this machine you should hear “Paano mo nasabi?” and see **3/3**. Pick a fighter and start solo. Bulalord complains and the other fighter answers. Esc pauses solo. Try watching the entire scene and skipping with Space. Both paths should play all three “Walang aawat!” calls once the arena is playable. In private rooms everyone must vote with Space to skip.
+1. Open the deployed game or run `npm run dev` and open the URL it prints. In **Settings**, choose a **Solo CPU** and click **Test voice** with voices on. You should hear “Paano mo nasabi?” and see **3/3**. Pick a fighter and start solo. Bulalord complains and the other fighter answers. Esc pauses solo. Try watching the entire scene and skipping with Space. Both paths should play all three “Walang aawat!” calls once the arena is playable. In private rooms everyone must vote with Space to skip.
 2. Each fighter starts with **180 HP** and **100 balance**. A knockdown can happen at full health. Lowering health to zero opens a three-second finishing window. A ring-out can still eliminate a fighter at full HP. HP alone cannot set a minimum match length.
 3. Land a clean bare-hand punch and let the attacker finish. The hit fighter answers. Further hits can trigger a two-person laugh or a longer retort. Try a full windup, several missed swings and an e-bike collision. Weapon back-and-forth depends on contact. A block gets a different reply. Long takes keep their pauses.
 4. Look for the winner's own animation and music. Solo numbers are **your** credited eliminations, successful opponent grabs and survival time. Each room member gets their own row. One sustained grip counts once even if the second hand joins. A recent attacker gets ring-out credit within four seconds. An unassisted fall or disconnect gives no elimination. Check Rematch, menu return and a draw.
@@ -24,13 +24,13 @@ This review follows [MasterGuide](../MasterGuide.txt) §§4–6, 15–21, 23, 29
 
 ## Audio and rights
 
-The optional soundboard is available through local Vite dev and preview. Its three MP3s are outside the repository in `%LOCALAPPDATA%\PinoyBrawl\soundboard`. They contain adult language. Only loopback clients on the host PC can load them. The room protocol never transmits recordings. A teammate who pulls the repository gets captions, synthesized effects and original scores. The local recordings require separate authorization and installation.
+Development, preview and production use the same three recordings in `src/assets/audio`. The clips contain adult language. Players can turn them off in **Settings → Voices & meme clips**. This setting is independent of the microphone.
 
-| Event | Local playtest with voices on | Production |
+| Event | Voices on | Voices off |
 | --- | --- | --- |
-| Introduction | Three excerpts of the supplied Bulalord argument | Alternate dialogue captions with prop sounds |
-| First playable seconds | All three Walang Aawat calls, including after skip | Live arena effects |
-| Fighting | Aray reactions, O sige, missed punch, Paano mo nasabi, Ang galing with laughter, full Mas masarap exchange, Uy bagsak | Speech bubbles and procedural effects |
-| Result | The short Wala na, finish na cut starts at 4.89 seconds in the supplied video. Nani's win uses the supplied song audio followed by the New Year greeting. | Four original instrumental themes. Nani gets Kampana, Buni gets Kendeng, Nice gets Kislap and Bulalord gets Sabaw. |
+| Introduction | Three excerpts from the Bulalord argument in `bulalo.mp3` | Captions and prop sounds |
+| First playable seconds | All three Walang Aawat calls from `reactions.mp3`, including after skip | Live arena effects |
+| Fighting | Punch replies, laughter, misses and other reactions | Speech bubbles and procedural effects |
+| Result | Result call and winner theme. Nani uses `panalo.mp3` with the New Year greeting. | Nani gets Kampana, Buni gets Kendeng, Nice gets Kislap and Bulalord gets Sabaw. |
 
 Before distribution, inventory the underlying composition, master recording, original footage, identifiable voices and likenesses, script adaptation, environment signage and artwork. Keep written permission or replace material with cleared alternatives. Review the terms covering generated instrumentals. The build check only verifies which files ship. It does not establish rights. See [IPOPHL's copyright FAQ](https://www.ipophil.gov.ph/help-and-support/copyright/) and [fair use guidance](https://www.ipophil.gov.ph/news/ipophl-releases-statutory-fair-use-guidelines-to-clarify-rules-on-copyright-exceptions/?news_page=219).

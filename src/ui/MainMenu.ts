@@ -1,4 +1,4 @@
-import { hasBoard, type DuelSound } from '../rendering/DuelSound.ts'
+import type { DuelSound } from '../rendering/DuelSound.ts'
 import { levels, type Difficulty } from '../combat/Difficulty.ts'
 import './menu.css'
 import { DEFAULT_FIGHT_KEYS } from '../input/PlaygroundInput.ts'
@@ -89,7 +89,7 @@ export class MainMenu {
               <label>Mouse sensitivity <output></output><input type="range" min="30" max="200" step="5"></label>
               <label>Invert camera Y<input type="checkbox" name="invert"></label>
               <label>Voices &amp; meme clips<input type="checkbox" name="voices"></label>
-              ${hasBoard ? '<div class="test-line"><span>Local clips · Adult language</span><button type="button" class="sound-test">Test voice</button></div>' : ''}
+              <div class="test-line"><span>Meme clips · Adult language</span><button type="button" class="sound-test">Test voice</button></div>
             </div>
             <div>
               <fieldset class="cpu-choice"><legend>Solo CPU</legend>
@@ -204,8 +204,7 @@ export class MainMenu {
   }
 
   bindSound(sound: DuelSound) {
-    const test = this.dialog.querySelector<HTMLButtonElement>('.sound-test')
-    if (!test) return
+    const test = this.dialog.querySelector<HTMLButtonElement>('.sound-test')!
     const line = this.dialog.querySelector('.test-line span')!
     test.onclick = async () => {
       sound.voices = this.settings.voices
