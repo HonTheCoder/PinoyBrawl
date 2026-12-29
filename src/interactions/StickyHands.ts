@@ -5,7 +5,7 @@ import { LEFT_GRAB, RIGHT_GRAB } from '../input/PlaygroundInput.ts'
 import type { GrabInput } from '../input/PlaygroundInput.ts'
 import { applyPropImpulse, GRAVITY, STEP_SECONDS } from '../physics/playgroundPhysics.ts'
 import type { GrabbableProp, GrabbableSurface } from '../physics/playgroundPhysics.ts'
-import { closestContact, EYE_HEIGHT, GRAB_REACH_METERS, limitMagnitude, PropTargeting, shoulderOrigin, validProp, validSurface } from './PropTargeting.ts'
+import { closestContact, EYE_HEIGHT, GRAB_REACH_METERS, limitMagnitude, pickupDip, PropTargeting, shoulderOrigin, validProp, validSurface } from './PropTargeting.ts'
 import type { ArmProfile, GrabTarget, HandTarget, InteractionPose, SurfaceTarget } from './PropTargeting.ts'
 import { isCarryable, weightForMass } from './carryTuning.ts'
 import { STICKY_TUNING as tuning } from './stickyTuning.ts'
@@ -135,6 +135,9 @@ export class StickyHands {
 
   private readonly props: readonly GrabbableProp[]
 
+  swing = 0
+  swingHand = 0
+
   get occupiedHands() {
     return (this.leftGrip.body || this.leftGrip.surface ? LEFT_GRAB : 0)
       | (this.rightGrip.body || this.rightGrip.surface ? RIGHT_GRAB : 0)
@@ -196,11 +199,18 @@ export class StickyHands {
   }
 
   step(input: GrabInput, player: InteractionPose, aim: Vector3Like, reservedHands = 0,
-    carriedProp: GrabbableProp | null = null): Vector3Like {
+    carriedProp: GrabbableProp | null = null, acceptsGrips = true): Vector3Like {
     if (!input.active || input.interruption) {
       this.reset(input.held, input.interruption ?? 'Pointer lock lost', 'Capture')
       return this.reaction
     }
+
+    // Mouseup is sampled just once, even during a fall or recovery. Only
+    // buttons held continuously since the reset still need a fresh press.
+    const continuous = input.held & ~input.released
+    this.leftGrip.requiresRelease &&= Boolean(continuous & LEFT_GRAB)
+    this.rightGrip.requiresRelease &&= Boolean(continuous & RIGHT_GRAB)
+    if (!acceptsGrips) return this.reaction.set(0, 0, 0)
 
     const { position, heading } = player
     const physicalPose = player.gripPose
@@ -213,7 +223,7 @@ export class StickyHands {
       shoulderOrigin(this.leftGrip.origin, position, heading, 1)
       shoulderOrigin(this.rightGrip.origin, position, heading, -1)
       // Dip the shoulders slightly for low contacts. The same reach and two LOS checks still apply.
-      const dip = 0.10 * MathUtils.smoothstep(-aim.y, 0.76, 0.94)
+      const dip = pickupDip(aim.y)
       if (!this.leftGrip.surface) this.leftGrip.origin.y -= dip
       if (!this.rightGrip.surface) this.rightGrip.origin.y -= dip
     }
@@ -297,7 +307,6 @@ export class StickyHands {
     grip.missedTime = Math.max(0, grip.missedTime - STEP_SECONDS)
     if (!held || (input.released & button)) {
       grip.clear('Mouse button released', 'Input')
-      grip.requiresRelease = false
     }
     if (held && (grip.requiresRelease || grip.cooldown > 0)) {
       grip.state.phase = 'released'
@@ -347,6 +356,21 @@ export class StickyHands {
       return
     }
 
+    this.attach(grip, candidate, player, aim)
+  }
+
+  claim(button: number, prop: GrabbableProp, player: InteractionPose, aim: Vector3Like) {
+    const grip = button === LEFT_GRAB ? this.leftGrip : this.rightGrip
+    if (prop.equipped || prop.weapon === 'tsinelas' || this.occupiedHands & button || grip.requiresRelease || grip.cooldown > 0) return false
+    shoulderOrigin(grip.origin, player.position, player.heading, button === LEFT_GRAB ? 1 : -1)
+    this.eye.copy(player.position).y += EYE_HEIGHT
+    const point = this.targeting.reachable(prop, grip.origin, this.eye, GRAB_REACH_METERS)
+    if (!point) return false
+    this.attach(grip, { prop, point }, player, aim)
+    return grip.body === prop
+  }
+
+  private attach(grip: Grip, candidate: GrabTarget, player: InteractionPose, aim: Vector3Like) {
     const { body } = candidate.prop
     this.rotation.copy(body.rotation()).invert()
     grip.localPoint.copy(candidate.point).sub(body.translation()).applyQuaternion(this.rotation)
@@ -440,13 +464,19 @@ export class StickyHands {
   private findTarget(grip: Grip, aim: Vector3Like, carriedProp: GrabbableProp | null): GrabTarget | null {
     let selected: GrabbableProp | null = null
     let bestScore = -Infinity
+    const aimed = this.targeting.aimedBody(this.eye, aim)
     for (const prop of this.props) {
-      if (prop === carriedProp || !validProp(prop)) continue
+      if (prop === carriedProp || prop.equipped || prop.weapon === 'tsinelas' || !validProp(prop)) continue
+      if (prop.weapon && (grip === this.leftGrip ? this.rightGrip : this.leftGrip).body === prop) continue
+      // Cull distant furniture before projecting against every table leg
+      // or broom hull for both hands, including the idle highlight pass.
+      if (prop.span && grip.origin.distanceToSquared(prop.body.translation()) > (GRAB_REACH_METERS + prop.span) ** 2) continue
       const point = closestContact(prop, grip.origin)
       if (!point) continue
       const distance = grip.origin.distanceTo(point)
       if (!(distance <= GRAB_REACH_METERS)) continue
       const score = this.targeting.score(point, grip.origin, this.eye, aim)
+        + (aimed === prop.body ? 0.18 : 0)
       if (score <= bestScore || !this.targeting.visible(grip.origin, point, prop)
         || !this.targeting.visible(this.eye, point, prop)) continue
       bestScore = score
@@ -525,6 +555,9 @@ export class StickyHands {
     const yawError = MathUtils.euclideanModulo(goalYaw - grip.currentYaw + Math.PI, 2 * Math.PI) - Math.PI
     grip.currentYaw += MathUtils.clamp(yawError, -weight.turnRate * STEP_SECONDS, weight.turnRate * STEP_SECONDS)
     this.goalDelta.copy(grip.restOffset).applyAxisAngle(UP, grip.currentYaw - grip.initialYaw)
+    if (this.swing && (paired || (this.swingHand === LEFT_GRAB) === (grip === this.leftGrip))) {
+      this.goalDelta.applyAxisAngle(UP, this.swing)
+    }
     this.goalDelta.y += tuning.pitchHeight * (elevation - grip.initialElevation) + tuning.liftHeight * lift
     this.goalDelta.add(player.position).sub(grip.origin)
     if (this.arms) {

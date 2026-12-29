@@ -8,7 +8,7 @@ import { PlayerController } from '../src/characters/PlayerController.ts'
 import { PropCarry } from '../src/interactions/PropCarry.ts'
 import { PropTargeting } from '../src/interactions/PropTargeting.ts'
 import { StickyHands } from '../src/interactions/StickyHands.ts'
-import { CAMERA_GROUPS, WORLD_GROUPS, createPhysics, createWorld, STEP_SECONDS } from '../src/physics/playgroundPhysics.ts'
+import { CAMERA_GROUPS, PROP_GROUPS, WORLD_GROUPS, createPhysics, createWorld, STEP_SECONDS } from '../src/physics/playgroundPhysics.ts'
 
 await RAPIER.init()
 
@@ -386,6 +386,133 @@ test('fast mouse bursts take a bounded view turn and leave no queued full rotati
   assert(released.angleTo(camera.quaternion) < .00001)
 })
 
+test('a mouse flick gives the same turn at different frame rates and on a diagonal', t => {
+  const world = createWorld()
+  t.after(() => world.free())
+  world.step()
+  const feet = new Vector3()
+  const head = new Vector3(0, 1.43, 0)
+  for (const fps of [30, 60, 120, 240]) {
+    for (const dy of [0, -160]) {
+      const view = new PerspectiveCamera(68, 16 / 9, .04, 90)
+      const orbit = new OrbitCamera()
+      orbit.update(view, world, feet, 1 / fps, head)
+      const start = view.position.clone()
+      // The same fast swipe, pause and reversal, split into device events.
+      for (const sign of [1, -1]) {
+        for (let frame = 0; frame < fps / 10; frame++) {
+          for (let packet = 0; packet < 4; packet++) orbit.lookPointer(sign * 1250 / fps, sign * dy * 2.5 / fps)
+          orbit.update(view, world, feet, 1 / fps, head)
+          assert(Math.abs(view.rotation.y - Math.PI - orbit.controlYaw) < 1e-6)
+        }
+        assert(Math.abs(orbit.controlYaw - (sign === 1 ? -1.25 : 0)) < 1e-6)
+        assert(Math.abs(orbit.aimPitch + .32 + (sign === 1 ? dy * .0025 : 0)) < 1e-6)
+        const stopped = view.quaternion.clone()
+        for (let i = 0; i < 12; i++) orbit.update(view, world, feet, 1 / fps, head)
+        assert(stopped.angleTo(view.quaternion) < 1e-6)
+      }
+      assert(view.position.distanceTo(start) < 1e-5)
+    }
+  }
+})
+
+test('camera limits a flick into a right-angle corner and recovers on the way out', t => {
+  const world = createWorld()
+  t.after(() => world.free())
+  world.createCollider(RAPIER.ColliderDesc.cuboid(.15, 2, 8).setTranslation(.6, 2, 0).setCollisionGroups(WORLD_GROUPS))
+  world.createCollider(RAPIER.ColliderDesc.cuboid(8, 2, .15).setTranslation(0, 2, -.6).setCollisionGroups(WORLD_GROUPS))
+  world.step()
+  const view = new PerspectiveCamera(68, 16 / 9, .04, 90)
+  const probe = new RAPIER.Ball(.18)
+  for (const fps of [30, 60, 120]) {
+    const orbit = new OrbitCamera()
+    orbit.reset(Math.PI / 2)
+    const feet = new Vector3()
+    const head = new Vector3(0, 1.43, 0)
+    orbit.update(view, world, feet, 1 / fps, head)
+    const open = orbit.boomDistance
+    for (let i = 0; i < fps; i++) {
+      const previous = view.rotation.y
+      orbit.lookPointer(480, 0)
+      orbit.update(view, world, feet, 1 / fps, head)
+      assert(view.rotation.y <= previous + 1e-6)
+      assert(!world.intersectionWithShape(view.position, { x: 0, y: 0, z: 0, w: 1 }, probe, undefined, CAMERA_GROUPS))
+    }
+    const stopped = view.rotation.y
+    assert(orbit.boomDistance < open - 1)
+    for (let i = 0; i < fps / 2; i++) {
+      orbit.update(view, world, feet, 1 / fps, head)
+      assert(Math.abs(view.rotation.y - stopped) < .001)
+    }
+    orbit.lookPointer(-40, 0)
+    orbit.update(view, world, feet, 1 / fps, head)
+    assert(view.rotation.y > stopped + .015)
+    const aim = orbit.aimDirection(new Vector3())
+    for (let i = 0; i < fps * 4; i++) {
+      const separation = Math.min(6, 3 * i / fps)
+      feet.set(-separation, 0, separation)
+      head.copy(feet).setY(1.43)
+      const previous = view.rotation.y
+      orbit.update(view, world, feet, 1 / fps, head)
+      assert(Math.abs(view.rotation.y - previous) <= 5.01 / fps)
+      assert(orbit.aimDirection(new Vector3()).equals(aim))
+      assert.equal(view.fov, 68)
+      assert(!world.intersectionWithShape(view.position, { x: 0, y: 0, z: 0, w: 1 }, probe, undefined, CAMERA_GROUPS))
+    }
+    assert(Math.abs(orbit.boomDistance - open) < .02)
+    assert(Math.abs(view.rotation.y - Math.PI - orbit.controlYaw) < .001)
+  }
+})
+
+test('camera gives a broad load room without pumping when the load swings across the boom', t => {
+  const world = createWorld()
+  t.after(() => world.free())
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setGravityScale(0))
+  const collider = world.createCollider(RAPIER.ColliderDesc.cuboid(.8, .25, .25).setCollisionGroups(PROP_GROUPS), body)
+  const load = { body, collider, span: 1.6 }
+  const camera = new PerspectiveCamera(68, 16 / 9, .04, 90)
+  const orbit = new OrbitCamera()
+  const feet = new Vector3()
+  const head = new Vector3(0, 1.43, 0)
+  orbit.update(camera, world, feet, STEP_SECONDS, head)
+  const aim = orbit.aimDirection(new Vector3())
+  const normal = orbit.boomDistance
+  for (let i = 0; i < 360; i++) {
+    const carrying = i < 180
+    body.setTranslation(vector(Math.sin(i * .14) * 1.6, 2.1, carrying ? -1.3 : 1.3), true)
+    world.step()
+    const previous = orbit.boomDistance
+    orbit.advanceLook(STEP_SECONDS)
+    orbit.follow(camera, world, feet, STEP_SECONDS, head, carrying ? load : null)
+    assert(Math.abs(orbit.boomDistance - previous) <= .025)
+    assert(carrying ? orbit.boomDistance >= previous - 1e-6 : orbit.boomDistance <= previous + .001)
+    if (i === 179) assert(orbit.boomDistance > normal + .4)
+    assert.equal(camera.fov, 68)
+    assert(orbit.aimDirection(new Vector3()).equals(aim))
+  }
+  assert(Math.abs(orbit.boomDistance - normal) < .005)
+})
+
+test('a pointer burst steers the current physics tick and is consumed only once before rendering', t => {
+  const world = createWorld()
+  t.after(() => world.free())
+  const view = new PerspectiveCamera(68, 1.6, .04, 90)
+  const orbit = new OrbitCamera()
+  const feet = new Vector3()
+  world.step()
+  orbit.update(view, world, feet, STEP_SECONDS)
+  orbit.lookPointer(150, -115)
+  orbit.advanceLook(STEP_SECONDS)
+  const yaw = orbit.controlYaw
+  const aim = orbit.aimDirection(new Vector3(), true)
+  assert(yaw < 0 && aim.x < 0 && aim.y > -Math.sin(.32))
+  orbit.follow(view, world, feet, STEP_SECONDS)
+  assert(Math.abs(view.rotation.y - Math.PI - yaw) < 1e-6)
+  orbit.update(view, world, feet, STEP_SECONDS)
+  assert.equal(orbit.controlYaw, yaw)
+  assert(orbit.aimDirection(new Vector3(), true).equals(aim))
+})
+
 test('walking beneath an awning changes lens clearance without moving the view angles', t => {
   const world = createWorld()
   t.after(() => world.free())
@@ -462,7 +589,7 @@ test('live mouse bursts cannot reverse yaw, queue spins, or drive the lens into 
     for (let event = 0; event < 8; event++) orbit.lookPointer(750, frame % 2 ? 900 : -900)
     orbit.update(camera, world, feet, STEP_SECONDS, head)
     assert(orbit.controlYaw <= previous + 1e-8)
-    assert(previous - orbit.controlYaw <= BOOM.turnRate * STEP_SECONDS + 1e-8)
+    assert(previous - orbit.controlYaw <= MOUSE_YAW_LEAD + 1e-8)
     assert(Math.abs(orbit.yaw - orbit.controlYaw) <= MOUSE_YAW_LEAD + 1e-8)
     assert(camera.position.distanceTo(head) >= .63 - 1e-6)
     previous = orbit.controlYaw

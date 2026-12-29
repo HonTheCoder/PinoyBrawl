@@ -27,6 +27,7 @@ export type WindConfig = {
   ramp: number
   direction?: Vector3Like
   strength: number
+  scheduled?: boolean
 }
 export const DEFAULT_WIND: WindConfig = { ...WIND, strength: 1 }
 export type WindPhase = 'calm' | 'warning' | 'gust'
@@ -58,6 +59,7 @@ export class Windstorm {
   secondsLeft = 0
   private duration = 0
   private elapsed = 0
+  private roundTicks = 0
 
   readonly config: WindConfig
   private readonly random: () => number
@@ -69,7 +71,9 @@ export class Windstorm {
   }
 
   reset() {
-    this.plan(0)
+    this.roundTicks = 0
+    if (this.config.scheduled) this.schedule(0)
+    else this.plan(0)
   }
 
   private plan(previousDuration: number) {
@@ -87,7 +91,24 @@ export class Windstorm {
     }
   }
 
-  step(dt = STEP_SECONDS) {
+  // The match clock owns both gusts. A late frame or pause cannot shift
+  // either warning relative to weapon spawns and the finale.
+  private schedule(seconds: number) {
+    const start = seconds < 59 ? 55 : seconds < 139 ? 135 : Infinity
+    const remaining = start - seconds
+    this.direction.set(start === 55 ? 1 : -1, 0, 0.32).normalize()
+    this.phase = remaining > 4 ? 'calm' : remaining > 0 ? 'warning' : 'gust'
+    this.secondsLeft = remaining + (this.phase === 'gust' ? 4 : this.phase === 'calm' ? -4 : 0)
+    this.intensity = this.phase === 'gust'
+      ? MathUtils.smoothstep(-remaining, 0, this.config.ramp) * MathUtils.smoothstep(4 + remaining, 0, this.config.ramp) : 0
+  }
+
+  step(dt = STEP_SECONDS, matchTick?: number) {
+    if (this.config.scheduled) {
+      this.roundTicks = matchTick ?? this.roundTicks + dt / STEP_SECONDS
+      this.schedule(this.roundTicks * STEP_SECONDS)
+      return
+    }
     this.secondsLeft -= dt
     if (this.phase === 'gust') this.elapsed += dt
     while (this.secondsLeft <= 0) {

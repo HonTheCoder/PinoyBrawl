@@ -10,7 +10,11 @@ const groups = (membership: number, filter: number) => (membership << 16) | filt
 
 export const PLAYER_GROUPS = groups(PLAYER, WORLD | PROP)
 export const WORLD_GROUPS = groups(WORLD, PLAYER | PROP)
+export const TRAFFIC_GROUPS = groups(WORLD, PROP)
 export const PROP_GROUPS = groups(PROP, WORLD | PLAYER | PROP)
+// Equipped weapons hit fighters through the active strike or throw sweep.
+// The locomotion capsule must not push its own handle out of reach.
+export const MELEE_GROUPS = groups(PROP, WORLD | PROP)
 export const PROP_MOTION_QUERY_GROUPS = PROP_GROUPS
 export const CAMERA_GROUPS = groups(PLAYER, WORLD | PROP)
 export const GRAB_QUERY_GROUPS = groups(PLAYER, WORLD | PROP)
@@ -64,7 +68,18 @@ export const PROP_BOXES: readonly PropBox[] = [
   { label: 'Far-side crate', position: [0, 0.48, 8.85], size: [0.8, 0.96, 0.8], color: 0x669ada, mass: 16 },
 ]
 
-export type GrabbableProp = { label: string; body: RAPIER.RigidBody; collider: RAPIER.Collider; carryable?: boolean }
+export type GrabbableProp = {
+  label: string
+  body: RAPIER.RigidBody
+  collider: RAPIER.Collider
+  carryable?: boolean
+  /** Longest dimension in metres, independent of how the player swings it. */
+  span?: number
+  /** Authored handle in rigid-body space, when the asset supplies one. */
+  grip?: RAPIER.Vector
+  weapon?: 'tsinelas' | 'walis' | 'plank' | 'tabo'
+  equipped?: boolean
+}
 
 export function applyPropImpulse(prop: GrabbableProp, impulse: RAPIER.Vector, point?: RAPIER.Vector) {
   if (!Number.isFinite(impulse.x) || !Number.isFinite(impulse.y) || !Number.isFinite(impulse.z)) return false
@@ -112,7 +127,7 @@ export function createPhysics() {
     else desc.setMass(mass).setFriction(mass >= 50 ? 0.22 : 0.35)
       .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
     const collider = world.createCollider(desc, body)
-    return { label, body, collider, carryable }
+    return { label, body, collider, carryable, span: Math.max(...size) }
   })
   return { world, props, surfaces }
 }

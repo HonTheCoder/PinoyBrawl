@@ -61,6 +61,7 @@ async function start() {
   function update(now: number) {
     const elapsed = Math.min((now - last) / 1000, 6 * dt)
     last = now
+    camera.advanceLook(elapsed)
     debt += elapsed
     while (debt >= dt) {
       const grab = input.readGrabs()
@@ -81,7 +82,7 @@ async function start() {
     feet.lerpVectors(body.pelvis.previous, body.pelvis.body.translation(), debt / dt)
     feet.y -= dimensions.hips
     head.lerpVectors(body.head.previous, body.head.body.translation(), debt / dt)
-    camera.update(court.camera, body.world, feet, elapsed, head)
+    camera.follow(court.camera, body.world, feet, elapsed, head)
     court.render(debt / dt)
     const status = body.support
       ? body.grounded

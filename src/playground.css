@@ -23,6 +23,67 @@ body {
   height: 100%;
 }
 
+.pickup-cue:not([hidden]) {
+  --accent: #82f1cf;
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  padding: .27em .72em .27em .3em;
+  position: absolute;
+  pointer-events: none;
+  color: #fff9e3;
+  font: 800 clamp(12px, 1vw, 16px) "Segoe UI", sans-serif;
+  white-space: nowrap;
+  border-radius: .46em;
+  background: #111932ed;
+  box-shadow: 0 2px 0 #0d1126, 0 3px 10px #11193250;
+  transform: translate(-50%, calc(-100% - 2.5em));
+}
+.pickup-cue.weapon { --accent: #ffd057 }
+.pickup-cue kbd {
+  background: var(--accent);
+  color: #121932;
+  border-radius: .22em;
+  font: 900 1em/1.5 "Segoe UI", sans-serif;
+  width: 1.5em;
+  text-align: center;
+}
+.pickup-cue::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - .38em);
+  bottom: -.85em;
+  width: .76em;
+  height: .76em;
+  transform: rotate(45deg);
+  border-bottom: .25em solid var(--accent);
+  border-right: .25em solid var(--accent);
+  filter: drop-shadow(1px 1px 1px #111932);
+}
+
+.aim-cue {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 2px 1px #142128ad, inset 0 0 2px #142128ad;
+}
+
+.aim-throw {
+  width: 19px;
+  height: 19px;
+  border: 0;
+  background: conic-gradient(#ffcf45 var(--charge), #fffe 0);
+  mask: radial-gradient(circle, transparent 47%, black 51%);
+}
+
+.aim-throw.blocked {
+  background: #ff5037;
+}
+
 .playground-heading,
 .playground-stats,
 .playground-controls {

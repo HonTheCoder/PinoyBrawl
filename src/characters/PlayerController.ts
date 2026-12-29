@@ -18,6 +18,11 @@ const CENTER_ABOVE_FEET = HALF_SEGMENT + RADIUS + SKIN
 const SPAWN_Y = 0.05
 const GRAB_REACTION_MOBILITY = 0.005
 const JUMP_SPEED = Math.sqrt(2 * -GRAVITY * 0.9)
+// At 60 Hz the launch tick moves before the first gravity step. Keep the
+// same 90 cm clearance while shortening the arc in a live fight.
+const DUEL_RISE = 19
+const DUEL_FALL = 25
+const DUEL_JUMP = Math.sqrt(2 * DUEL_RISE * .9) - DUEL_RISE * STEP_SECONDS / 2
 const JUMP_BUFFER_SECONDS = 0.12
 const GROUND_SNAP = 0.14
 const AIM_TURN_RATE = 5
@@ -26,6 +31,9 @@ const ROTATION = { x: 0, y: 0, z: 0, w: 1 }
 const NO_REACTION = { x: 0, y: 0, z: 0 }
 const RECOVERY_DIRECTIONS = Array.from({ length: 8 }, (_, index) => new Vector3(
   Math.cos(index * Math.PI / 4), 0, Math.sin(index * Math.PI / 4),
+))
+const ESCAPE_DIRECTIONS = Array.from({ length: 16 }, (_, index) => new Vector3(
+  Math.cos(index * Math.PI / 8), 0, Math.sin(index * Math.PI / 8),
 ))
 
 export type ManualFacing = { active: boolean; pairedMass: number; carrying?: boolean; bearing?: number }
@@ -41,6 +49,12 @@ export type CharacterState = 'GROUNDED_ACTIVE' | 'AIRBORNE_ACTIVE' | 'REACHING' 
   | 'ACTIVE_CLIMB' | 'STUMBLE' | 'FULL_RAGDOLL' | 'RECOVERY'
 
 export class PlayerController {
+  // Duel impulses share the normal capsule sweep, including walls and steps.
+  readonly externalVelocity = new Vector3()
+  opponent?: PlayerController
+  opponents?: PlayerController[]
+  recoveryLock = 0
+  recoveryDuration: number = HYBRID_TUNING.recoveryTime
   private reaching = false
   private reeling = false
 
@@ -61,7 +75,7 @@ export class PlayerController {
     return state !== 'FULL_RAGDOLL' && state !== 'STUMBLE' && state !== 'RECOVERY'
   }
 
-  private readonly body: RAPIER.RigidBody
+  readonly body: RAPIER.RigidBody
   private readonly collider: RAPIER.Collider
   private readonly character: RAPIER.KinematicCharacterController
   private readonly world: RAPIER.World
@@ -92,6 +106,7 @@ export class PlayerController {
   private recoveryHasDestination = false
   private recoveringBesideEdge = false
   private readonly impacts = new Map<number, Vector3>()
+  private readonly impactPlayerVelocity = new Vector3()
   private readonly impact = new Vector3()
   readonly hang = new SurfaceHang()
   readonly hangAcceleration = new Vector3()
@@ -107,6 +122,7 @@ export class PlayerController {
   heading = 0
   previousHeading = 0
   grounded = false
+  wet = false
   support: 'Grounded' | 'Airborne' | 'Braced' | 'Suspended' | 'On ledge' = 'Airborne'
   speed = 0
   accelerationX = 0
@@ -211,14 +227,19 @@ export class PlayerController {
     const cos = Math.cos(cameraYaw)
     const moving = input.forward !== 0 || input.right !== 0
     this.sprinting = this.grounded && input.sprint && moving
-    const targetSpeed = this.sprinting ? SPRINT_SPEED : WALK_SPEED
+    const keepSprint = this.opponent && !this.grounded && input.sprint && Math.hypot(this.velocityX, this.velocityZ) > WALK_SPEED
+    const targetSpeed = this.sprinting || keepSprint ? SPRINT_SPEED : WALK_SPEED
     const targetX = (input.forward * sin - input.right * cos) * targetSpeed / magnitude
     const targetZ = (input.forward * cos + input.right * sin) * targetSpeed / magnitude
+    if (this.collisionBlocked) this.clipWallVelocity(targetX, targetZ)
     const deltaX = targetX - this.velocityX
     const deltaZ = targetZ - this.velocityZ
     const change = Math.hypot(deltaX, deltaZ)
     const heavy = MathUtils.smoothstep(facing?.pairedMass ?? 0, 25, 75)
-    const acceleration = (moving ? 22 : 26) * (this.grounded ? 1 : 0.4) * (1 - 0.42 * heavy)
+    const traction = this.wet && this.grounded ? this.sprinting ? .24 : .34 : 1
+    const reversing = targetX * this.velocityX + targetZ * this.velocityZ < 0
+    const response = this.opponent ? reversing ? 43 : moving ? 30 : 36 : moving ? 22 : 26
+    const acceleration = response * (this.grounded ? 1 : 0.4) * (1 - 0.42 * heavy) * traction
     const fraction = change > 0 ? Math.min(1, acceleration * dt / change) : 0
     this.accelerationX = moveToward(this.accelerationX, deltaX * fraction / dt, 180 * dt)
     this.accelerationZ = moveToward(this.accelerationZ, deltaZ * fraction / dt, 180 * dt)
@@ -227,17 +248,20 @@ export class PlayerController {
 
     this.jumpBuffer = input.jump ? JUMP_BUFFER_SECONDS : Math.max(0, this.jumpBuffer - dt)
     if (this.grounded && this.jumpBuffer > 0) {
-      this.verticalSpeed = JUMP_SPEED
+      this.verticalSpeed = this.opponent ? DUEL_JUMP : JUMP_SPEED
       this.jumpBuffer = 0
     } else {
       // Reaction is capped below body weight, so a loose prop cannot sustain flight.
-      this.verticalSpeed += (GRAVITY + grabReaction.y / HANG_TUNING.mass) * dt
+      const gravity = !this.opponent || wind && wind.y > 0 ? GRAVITY
+        : this.verticalSpeed > 0 ? -DUEL_RISE : -DUEL_FALL
+      this.verticalSpeed += (gravity + grabReaction.y / HANG_TUNING.mass) * dt
     }
 
     if (wind) this.integrateWind(wind)
-    this.desired.x = (this.velocityX + grabReaction.x * GRAB_REACTION_MOBILITY + this.windVelocity.x) * dt
+    this.desired.x = (this.velocityX + grabReaction.x * GRAB_REACTION_MOBILITY + this.windVelocity.x + this.externalVelocity.x) * dt
+    if (this.externalVelocity.y > 0) this.verticalSpeed = this.externalVelocity.y
     this.desired.y = this.verticalSpeed * dt
-    this.desired.z = (this.velocityZ + grabReaction.z * GRAB_REACTION_MOBILITY + this.windVelocity.z) * dt
+    this.desired.z = (this.velocityZ + grabReaction.z * GRAB_REACTION_MOBILITY + this.windVelocity.z + this.externalVelocity.z) * dt
     if (this.windVelocity.lengthSq()) {
       const length = Math.hypot(this.desired.x, this.desired.z)
       const limit = 9.5 * dt
@@ -247,6 +271,8 @@ export class PlayerController {
       }
     }
     limitTravel?.(this.desired)
+    if (this.opponents) for (const other of this.opponents) this.limitApproach(other)
+    else if (this.opponent) this.limitApproach(this.opponent)
     const movement = this.moveCapsule(this.desired, this.grounded && moving && this.verticalSpeed <= 0)
     if (this.windVelocity.lengthSq() && this.collisionBlocked) this.windVelocity.multiplyScalar(0.78)
     this.grounded = this.verticalSpeed <= 0 && this.character.computedGrounded()
@@ -257,8 +283,53 @@ export class PlayerController {
     if (facing?.active && facing.bearing !== undefined) {
       this.turnToward(facing.bearing, AIM_TURN_RATE * (1 - 0.42 * heavy))
     } else if (this.speed > 0.15 && (moving || Math.hypot(this.velocityX, this.velocityZ) > 0.15)) {
+      // Stepping up can push the capsule backwards for a frame or two.
+      // A separation correction isn't a request to turn around.
+      if (this.collisionBlocked && movement.x * this.velocityX + movement.z * this.velocityZ < 0) return
       const angle = Math.atan2(movement.x, movement.z) - this.heading
       this.heading += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-14 * dt))
+    }
+  }
+
+  // Kinematic fighters do not resolve against one another in Rapier.
+  // Each gets half the remaining approach distance, after input, lunge
+  // and wind have all been added. Keep tangential and outward travel.
+  private limitApproach(other: PlayerController) {
+    // Reserve the get-up spot during the blend. Waiting until the last
+    // frame can materialise the new capsule inside a standing opponent.
+    const recovery = other.recoveryPosition
+    const point = recovery ?? other.position
+    if (other.hybrid?.mode && !recovery || Math.abs(point.y - this.position.y) > 1.45) return
+    const dx = point.x - this.position.x, dz = point.z - this.position.z
+    const distance = Math.hypot(dx, dz)
+    if (distance > 1.15) return
+    const x = distance > .0001 ? dx / distance : this.body.handle < other.body.handle ? 1 : -1
+    const z = distance > .0001 ? dz / distance : 0
+    const along = this.desired.x * x + this.desired.z * z
+    const allowed = Math.max(-.044, (distance - .76) * (recovery ? 1 : .5))
+    if (along <= allowed) return
+    this.desired.x -= (along - allowed) * x
+    this.desired.z -= (along - allowed) * z
+    // Do not bank sprint velocity while blocked. A reversal or sidestep
+    // should start on the very next tick, even in front of a wall.
+    const inward = Math.max(0, this.velocityX * x + this.velocityZ * z - Math.max(0, allowed) / STEP_SECONDS)
+    this.velocityX -= x * inward
+    this.velocityZ -= z * inward
+  }
+
+  // Keep driving into a step while forward is held. When the input turns
+  // away, don't spend time braking speed the wall already stopped last tick.
+  private clipWallVelocity(targetX: number, targetZ: number) {
+    for (let i = 0; i < this.character.numComputedCollisions(); i++) {
+      const hit = this.character.computedCollision(i)
+      if (!hit?.collider || Math.abs(hit.normal1.y) > 0.25) continue
+      if (hit.collider.parent()?.isDynamic() && (!this.opponent || this.speed > .55)) continue
+      const { x, z } = hit.normal1
+      const into = this.velocityX * x + this.velocityZ * z
+      if (into >= 0 || targetX * x + targetZ * z < 0) continue
+      const projection = into / (x * x + z * z)
+      this.velocityX -= x * projection
+      this.velocityZ -= z * projection
     }
   }
 
@@ -314,6 +385,7 @@ export class PlayerController {
     this.sprinting = false
     this.accelerationX = 0
     this.accelerationZ = 0
+    hybrid.recoveryDuration = this.recoveryDuration
     hybrid.prepareStep()
     if (hybrid.mode === 'Hanging') {
       this.faceAnchors(left, right)
@@ -363,8 +435,8 @@ export class PlayerController {
       hybrid.fall()
       this.recoveryProbeTime = -Infinity
     }
-    if (hybrid.mode !== 'Recovering' && hybrid.readyToRecover()) this.prepareRecovery(hybrid)
-    if (hybrid.mode === 'Recovering' && hybrid.elapsed >= HYBRID_TUNING.recoveryTime) {
+    if (hybrid.mode !== 'Recovering' && this.recoveryLock <= 0 && hybrid.readyToRecover()) this.prepareRecovery(hybrid)
+    if (hybrid.mode === 'Recovering' && hybrid.elapsed >= this.recoveryDuration) {
       this.resumeCapsule(this.recoveryFeet, true)
       return false
     }
@@ -386,21 +458,17 @@ export class PlayerController {
     return true
   }
 
-  sampleImpacts(props: readonly GrabbableProp[]) {
-    if (!this.hybrid || this.hybrid.mode) return
+  sampleImpacts(props: readonly GrabbableProp[], ignore?: (prop: GrabbableProp) => boolean) {
     this.impacts.clear()
-    const playerVelocity = this.hangEntryVelocity.copy(this.position).sub(this.previousPosition).multiplyScalar(1 / STEP_SECONDS)
+    if (!this.hybrid || this.hybrid.mode) return
+    this.impactPlayerVelocity.copy(this.resolvedVelocity)
     for (const prop of props) {
-      if (!prop.body.isValid() || !prop.collider.isValid() || prop.body.mass() < HYBRID_TUNING.impactMinMass) continue
+      if (ignore?.(prop) || !prop.body.isValid() || !prop.body.isEnabled() || !prop.collider.isValid() || prop.body.mass() < HYBRID_TUNING.impactMinMass) continue
       const velocity = this.probeDirection.copy(prop.body.linvel())
       if (velocity.lengthSq() < HYBRID_TUNING.impactMinPropSpeed ** 2) continue
-      const approach = this.probeStart.copy(this.body.translation()).sub(prop.body.translation()).normalize()
-      const closing = velocity.dot(approach) - playerVelocity.dot(approach)
-      if (closing > HYBRID_TUNING.impactMinClosingSpeed) {
-        const impact = velocity.clone()
-        for (let i = 0; i < prop.body.numColliders(); i++) {
-          this.impacts.set(prop.body.collider(i).handle, impact)
-        }
+      const impact = velocity.clone()
+      for (let i = 0; i < prop.body.numColliders(); i++) {
+        this.impacts.set(prop.body.collider(i).handle, impact)
       }
     }
   }
@@ -410,7 +478,15 @@ export class PlayerController {
     this.impact.set(0, 0, 0)
     this.world.contactPairsWith(this.collider, (collider) => {
       const velocity = this.impacts.get(collider.handle)
-      if (velocity && velocity.lengthSq() > this.impact.lengthSq()) this.impact.copy(velocity)
+      if (!velocity || velocity.lengthSq() <= this.impact.lengthSq()) return
+      // Nearby colliders can share a broad-phase pair without touching.
+      // Measure approach along the actual contact normal before the bounce.
+      this.world.contactPair(this.collider, collider, (manifold, flipped) => {
+        if (!manifold.numSolverContacts()) return
+        const normal = manifold.normal()
+        const closing = (velocity.dot(normal) - this.impactPlayerVelocity.dot(normal)) * (flipped ? 1 : -1)
+        if (closing > HYBRID_TUNING.impactMinClosingSpeed) this.impact.copy(velocity)
+      })
     })
     return this.impact.lengthSq() ? this.impact.multiplyScalar(0.57) : null
   }
@@ -429,7 +505,7 @@ export class PlayerController {
     }
     if (hybrid.elapsed - this.recoveryProbeTime >= 0.12) {
       this.recoveryProbeTime = hybrid.elapsed
-      this.recoveryHasDestination = this.findRecoveryNearby(pelvis)
+      this.recoveryHasDestination = this.findRecoveryNearby(pelvis, hybrid.elapsed > 1.25)
     }
     if (!this.recoveryHasDestination) return
     if (hybrid.elapsed > 1.25 && this.clearRecoveryStep(pelvis)) {
@@ -447,6 +523,10 @@ export class PlayerController {
     const destination = this.recoveryDestination
     if (Math.hypot(destination.x - pelvis.x, destination.z - pelvis.z) > 0.24
       || !this.findRecovery(destination) || Math.abs(this.recoveryFeet.y - destination.y) > 0.04) return false
+    return this.clearRecoveryPath(pelvis)
+  }
+
+  private clearRecoveryPath(pelvis: Vector3Like) {
     this.probeDirection.copy(this.recoveryFeet).y += 0.78
     this.probeDirection.sub(pelvis)
     const distance = this.probeDirection.length()
@@ -458,14 +538,19 @@ export class PlayerController {
     return !hit
   }
 
-  private findRecoveryNearby(pelvis: Vector3Like) {
-    for (const distance of [0.20, 0.40]) {
-      for (const direction of RECOVERY_DIRECTIONS) {
+  private findRecoveryNearby(pelvis: Vector3Like, trapped: boolean) {
+    // A body wedged between the kitchen counter and stock can have no
+    // standing room within 40 cm. Widen only the steering search. The
+    // final get-up step stays capped at 24 cm and is rechecked every tick.
+    for (const distance of trapped ? [.20, .40, .6, .82, 1] : [.20, .40]) {
+      for (const direction of trapped ? ESCAPE_DIRECTIONS : RECOVERY_DIRECTIONS) {
         this.recoveryProbe.copy(pelvis).addScaledVector(direction, distance)
         // A body draped over a counter can be above the standing probe's
         // range. Steer towards a clear lower floor, never into a higher lip.
-        if (!this.findRecovery(this.recoveryProbe, 1.19)
-          || this.recoveryFeet.y > pelvis.y + 0.03) continue
+        // Include the 15 cm ray offset above a pelvis resting on the
+        // 1.13 m counter. The capsule and get-up path must still be clear.
+        if (!this.findRecovery(this.recoveryProbe, 1.35)
+          || this.recoveryFeet.y > pelvis.y + 0.03 || trapped && !this.clearRecoveryPath(pelvis)) continue
         this.recoveryDestination.copy(this.recoveryFeet)
         return true
       }
@@ -479,6 +564,14 @@ export class PlayerController {
       RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_GROUPS, this.collider, this.body)
     if (!floor || floor.normal.y < 0.68) return false
     this.recoveryFeet.copy(this.probeStart).addScaledVector(this.downRay.dir, floor.timeOfImpact - 0.018)
+    // The two kinematic capsules ignore each other in the world query.
+    // Reject occupied get-up spots so the nearby-floor search can pick
+    // another one. The first fighter to start rising reserves the spot.
+    if (this.opponent) for (const other of this.opponents ?? [this.opponent]) {
+      const reserved = other.recoveryPosition ?? (other.hybrid?.mode ? null : other.position)
+      if (reserved && Math.abs(reserved.y - this.recoveryFeet.y) < 1.45 &&
+        Math.hypot(reserved.x - this.recoveryFeet.x, reserved.z - this.recoveryFeet.z) < 2 * (RADIUS + SKIN)) return false
+    }
     this.probeDirection.copy(this.recoveryFeet).y += CENTER_ABOVE_FEET
     return !this.world.intersectionWithShape(this.probeDirection, ROTATION, this.collider.shape,
       RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_GROUPS, this.collider, this.body)
@@ -592,7 +685,13 @@ export class PlayerController {
       if (stepLow) this.character.enableAutostep(0.43, 0.27, false)
       else this.character.disableAutostep()
     }
+    // On a second step attempt give the capsule 1 mm of separation. The
+    // default nudge can leave it repeatedly catching the same triangle edge.
+    const retryStep = stepLow && this.collisionBlocked
+    const nudge = retryStep ? this.character.normalNudgeFactor() : 0
+    if (retryStep) this.character.setNormalNudgeFactor(0.001)
     this.character.computeColliderMovement(this.collider, desired, undefined, PLAYER_GROUPS)
+    if (retryStep) this.character.setNormalNudgeFactor(nudge)
     const movement = this.character.computedMovement()
     const position = this.body.translation()
     this.next.x = position.x + movement.x
@@ -657,7 +756,15 @@ export class PlayerController {
     return y < -5 || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)
   }
 
+  plantForDodge() {
+    // Replace locomotion only. Wind and external impacts still go through the capsule.
+    this.velocityX = this.velocityZ = this.jumpBuffer = 0
+  }
+
   reset() {
+    this.wet = false
+    this.externalVelocity.setScalar(0)
+    this.recoveryLock = 0
     this.reaching = this.reeling = false
     this.windVelocity.setScalar(0)
     this.liftedByWind = false

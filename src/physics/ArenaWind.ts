@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
 import { Vector3 } from 'three'
+import type { Vector3Like } from 'three'
 import type { HandGrabState } from '../interactions/StickyHands.ts'
 import { LEFT_GRAB, RIGHT_GRAB } from '../input/PlaygroundInput.ts'
 import { HANG_TUNING } from '../characters/SurfaceHang.ts'
@@ -18,6 +19,7 @@ export class ArenaWind {
   private readonly impulse = new Vector3()
   private readonly loadDirection = new Vector3()
   private gustBase = 0
+  private readonly exposed = new Set<GrabbableProp>()
   support = 0
 
   readonly storm: Windstorm
@@ -31,16 +33,29 @@ export class ArenaWind {
   }
 
   reset() {
+    this.exposed.clear()
     this.storm.reset()
     this.support = 0
     this.acceleration.setScalar(0)
   }
 
   step(feetY: number, lockedHands: number, left: Readonly<HandGrabState>, right: Readonly<HandGrabState>,
-    carried: GrabbableProp | null) {
+    carried: GrabbableProp | null, matchTick?: number, fighters?: readonly Vector3Like[]) {
     const previous = this.storm.phase
-    this.storm.step()
+    this.storm.step(undefined, matchTick)
     if (previous !== 'gust') this.gustBase = feetY
+    if (previous !== 'gust' && this.storm.phase === 'gust' && this.storm.config.scheduled && fighters?.length) {
+      // Keep one stable set for the gust. Resampling every frame would
+      // eventually wake every dining table as a player crosses the room.
+      this.exposed.clear()
+      const nearby = this.props.filter(p => p.body.isValid() && p.body.isEnabled() && p.body.isDynamic()).map(prop => {
+        const center = prop.body.worldCom()
+        const distance = Math.min(...fighters.map(f => Math.hypot(f.x - center.x, f.z - center.z)))
+        return { prop, distance }
+      })
+      nearby.sort((a, b) => a.distance - b.distance)
+      for (const { prop } of nearby.slice(0, 22)) this.exposed.add(prop)
+    }
     const strength = this.storm.intensity * this.storm.config.strength
     this.support = 0
     if (strength <= 0) return this.acceleration.setScalar(0)
@@ -79,6 +94,7 @@ export class ArenaWind {
     for (const [id, prop] of this.props.entries()) {
       const body = prop.body
       if (!body.isValid() || !body.isEnabled() || !body.isDynamic()) continue
+      if (this.exposed.size && !this.exposed.has(prop) && prop !== carried && !result?.groundLoad.has(id)) continue
       const mass = body.mass()
       propWindAcceleration(this.propAcceleration, this.storm.direction, mass, strength * (prop === carried ? 0.25 : 1))
       // The shared contact takes the supported load as well as its own wind.

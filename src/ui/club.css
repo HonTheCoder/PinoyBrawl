@@ -1,0 +1,82 @@
+.brawl-menu.paused .private-room,.brawl-menu.paused .change,.brawl-menu.finished .private-room,.brawl-menu.finished .change,
+.room-stage [hidden],.room-stage[hidden],.pick-stage[hidden],.room-hud[hidden],.room-hud [hidden],.mic-live[hidden]{display:none}
+.brawl-menu .private-room {background:linear-gradient(172deg,#19c8bb 52%,#0baea4 53%);color:#151b36}
+.brawl-menu .change {background:linear-gradient(172deg,#fa653e 52%,#eb462a 53%)}
+.brawl-menu .configure {background:#19213e}
+.brawl-menu:not(.paused) .menu-buttons {gap:clamp(8px,1.8vh,18px);width:61%}
+.brawl-menu:not(.paused) .menu-stack h1 {margin-bottom:2.8vh}
+.brawl-menu:not(.paused) .menu-stack img {max-width:73vh;margin-inline:auto}
+.pick-stage,.room-stage {position:absolute;inset:0;z-index:10;display:flex;align-items:center;color:#fff9df;font-family:"Segoe UI",sans-serif;
+  background:linear-gradient(98deg,#06122eef 4%,#152a5099 41%,transparent 69%)}
+.room-stage {background:#06132d9c;justify-content:center;backdrop-filter:blur(4px)}
+.club-box {width:min(420px,80vw);max-height:86vh;overflow:auto;padding:clamp(14px,3.4vh,30px);background:#162447;
+  border:3px solid #080e24;box-shadow:0 9px #0b122b,inset 0 3px #38557a,0 18px 44px #09123266;border-radius:18px}
+.club-box h2,.club-box small,.pick-stage [data-skin],.club-btn,.room-hud {font-family:"Arial Black","Segoe UI",sans-serif;font-weight:950}
+.club-box h2 {font-size:clamp(28px,5.6vh,54px);line-height:1;margin:.2em 0 .44em;letter-spacing:-.04em;font-style:italic;text-transform:uppercase;text-shadow:0 4px #080e24;overflow-wrap:anywhere}
+.club-box small {color:#73f5e2;font-size:12px;letter-spacing:.14em}
+.pick-stage .club-box{margin-left:7vw;width:min(35vw,410px);background:none;border:0;box-shadow:none}
+.pick-stage h2 {font-size:clamp(43px,8vh,80px);color:#ffda37}
+.pick-stage [data-skin] {display:flex;align-items:center;cursor:pointer;border:3px solid #0b122b;border-radius:9px;margin:1.7vh 0;
+  font-size:clamp(16px,2vw,28px);color:white;background:#152447;box-shadow:0 5px #0b122b;width:96%;padding:.42em;transform:skew(-7deg);
+  transition:translate .15s}
+.pick-stage [data-skin] i {font-size:.61em;color:#8aece3;margin:0 1.4em 0 .65em}
+.pick-stage [aria-pressed=true] {background:#ffda37;color:#151b36;translate:4% 0}
+.pick-stage [aria-pressed=true] i {color:#aa370e}
+.club-box header,.club-box label,.club-box footer,.join-line,.comms,.players>div {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.club-box label {font-weight:700;margin:1vh 0}
+.club-box input,.club-box select {min-width:0;max-width:62%;font:600 15px 'Segoe UI',sans-serif;color:white;padding:9px 12px;background:#0c1430;border:1px solid #496181;border-radius:7px}
+.club-box select{cursor:pointer}
+.club-btn,.players button {color:white;background:#284673;border:2px solid #070e26;box-shadow:0 3px #0a122c;border-radius:8px;
+  padding:10px 14px;font-size:15px;cursor:pointer}
+.club-btn:hover:not(:disabled),.pick-stage [data-skin]:hover {filter:brightness(1.16)}
+.club-btn:disabled {opacity:.5;cursor:default}
+.club-box .gold{background:#ffdb2e;color:#121a34}
+.club-box footer {margin-top:2.6vh}
+.club-box footer button,.join-line button {flex:1}
+.turntable {position:absolute;inset:0 0 0 47%;cursor:grab;touch-action:none}
+.turntable:active {cursor:grabbing}
+.turntable span,.room-hud aside,.mic-live {position:absolute;bottom:6%;left:50%;transform:translateX(-50%);width:max-content;max-width:88%;
+  font-size:clamp(12px,1.2vw,17px);font-weight:800;padding:9px 16px;border-radius:8px;background:#101832ed;color:#fff9df;text-align:center}
+.turntable span{left:45%;bottom:3.5%}
+.club-box .create {width:100%;font-size:19px;margin:2vh 0}
+.join-line{margin:1vh 0 2.5vh}
+.join-line .code{letter-spacing:.18em;flex:1;text-transform:uppercase}
+.club-box p,.voice-note{font:600 13px 'Segoe UI',sans-serif;color:#ffe286;margin-bottom:0}
+.club-box p:empty,.room-hud aside:empty {display:none}
+.voice-note{color:#b8dee6;margin-top:1vh}
+.players>div {position:relative;padding:10px 3px 10px 13px;margin:5px 0;background:#0e1935;border-left:4px solid #54f6d3;border-radius:4px;font-size:14px}
+.players>div:nth-of-type(2) {border-color:#ff917a}
+.players>div:nth-of-type(3) {border-color:#ffd854}
+.players>div:nth-of-type(4) {border-color:#c8a6ff}
+.players b {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.players em {color:#ffdb2e;font-size:12px}
+.players button {font-size:12px;box-shadow:none;padding:4px}
+.players .speaking {box-shadow:inset 0 0 0 2px #54f6d3}
+.players [data-voice=failed] {box-shadow:inset 0 0 0 2px #ff5140}
+.comms{margin-top:2vh;flex-wrap:wrap;justify-content:flex-start}
+.comms .volume {flex:1;min-width:90px;font-size:12px}
+.comms input {padding:0;accent-color:#58eadb}
+.club-box .device {max-width:100%;width:100%;font-size:13px;margin-top:8px}
+.room-hud {position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.room-hud>b,.score-strip span {font-size:clamp(11px,1.1vw,16px);font-weight:800;color:var(--team);padding:5px 10px;
+  border-radius:6px;background:#101834ed;white-space:nowrap}
+.room-hud>b {position:absolute;transform:translate(-50%,-100%)}
+.score-strip {display:flex;position:absolute;top:3.5%;width:100%;justify-content:center;gap:8px}
+.score-strip span {position:relative;overflow:hidden;text-overflow:ellipsis;max-width:20%;min-width:10%;padding:8px 10px 12px;text-align:center}
+.score-strip span::after {content:'';position:absolute;bottom:0;left:0;background:var(--team);width:var(--balance);height:5px}
+.room-hud .komiks {position:absolute;inset:0}
+.mic-live {left:16px;transform:none;bottom:16px;color:#80ffe5;z-index:5}
+@media(max-height:600px) {
+  .room-stage .club-box {padding:12px 18px;max-height:90vh}
+  .room-stage .club-box h2 {font-size:26px;margin:0 0 6px}
+  .room-stage .club-box footer {margin-top:10px}
+  .room-stage .players>div {padding-top:5px;padding-bottom:5px}
+  .room-stage .club-btn {padding:6px 10px}
+  .room-stage .club-box input,.room-stage .club-box select {padding-top:5px;padding-bottom:5px}
+}
+@media(max-height:540px) {
+  .brawl-menu:not(.paused) .menu-stack{width:min(50vw,68vh)}
+  .brawl-menu:not(.paused) .action {height:8vh;font-size:3.7vh}
+  .club-box {max-height:80vh}
+  .club-btn {padding:7px 10px}
+}

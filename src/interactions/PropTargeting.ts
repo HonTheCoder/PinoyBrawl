@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat'
-import { MathUtils, Vector3 } from 'three'
+import { MathUtils, Quaternion, Vector3 } from 'three'
 import type { Vector3Like } from 'three'
 import { GRAB_QUERY_GROUPS } from '../physics/playgroundPhysics.ts'
 import type { GrabbableProp, GrabbableSurface } from '../physics/playgroundPhysics.ts'
@@ -46,6 +46,12 @@ export function shoulderOrigin(out: Vector3, feet: Vector3Like, yaw: number, sid
     feet.y + SHOULDER_HEIGHT, feet.z - Math.sin(yaw) * SHOULDER_OFFSET * side)
 }
 
+// Bend to pick up a flat object at the player's toes. Keep the same
+// reach radius and require an unobstructed path from both eye and hand.
+export function pickupDip(aimY: number) {
+  return 0.10 * MathUtils.smoothstep(-aimY, 0.76, 0.94) + 0.16 * MathUtils.smoothstep(-aimY, 0.90, 0.95)
+}
+
 export function limitMagnitude(vector: Vector3, maximum: number) {
   const length = vector.length()
   if (length > maximum) vector.multiplyScalar(maximum / length)
@@ -58,6 +64,10 @@ export function validProp({ body, collider }: GrabbableProp) {
 }
 
 export function closestContact(prop: GrabbableProp, origin: Vector3) {
+  if (prop.grip) {
+    return new Vector3().copy(prop.grip).applyQuaternion(new Quaternion().copy(prop.body.rotation()))
+      .add(prop.body.translation())
+  }
   let point = prop.collider.projectPoint(origin, false)?.point
   for (let i = 1; i < prop.body.numColliders(); i++) {
     const candidate = prop.body.collider(i).projectPoint(origin, false)?.point
@@ -74,6 +84,15 @@ export class PropTargeting {
 
   constructor(world: RAPIER.World) {
     this.world = world
+  }
+
+  // In a crowded setting a nearby handle can be closer to the wrist
+  // than the object under the aim ray. Only favour the first visible hit.
+  aimedBody(eye: Vector3, aim: Vector3Like) {
+    this.ray.origin = eye
+    this.ray.dir = this.direction.copy(aim).normalize()
+    return this.world.castRay(this.ray, GRAB_REACH_METERS + SHOULDER_OFFSET, true,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, GRAB_QUERY_GROUPS)?.collider.parent()
   }
 
   // A wall point can be visible through a gap behind a beam while the

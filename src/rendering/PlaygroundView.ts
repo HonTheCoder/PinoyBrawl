@@ -15,6 +15,7 @@ class PropView {
   private readonly current = new Vector3()
   private readonly previous = new Vector3()
   private readonly rotation = new Quaternion()
+  private enabled = false
   private readonly previousRotation = new Quaternion()
 
   constructor(prop: GrabbableProp, box: (typeof PROP_BOXES)[number], model?: Group) {
@@ -24,7 +25,9 @@ class PropView {
     this.mesh.traverse(node => {
       if (!(node instanceof Mesh)) return
       node.castShadow = node.receiveShadow = true
-      if (node.material instanceof MeshStandardMaterial) this.materials.add(node.material)
+      if (node.material instanceof MeshStandardMaterial && (!model || node.parent === model || node.parent?.userData.weapon)) {
+        this.materials.add(node.material)
+      }
     })
     this.capture()
     this.previous.copy(this.current)
@@ -41,6 +44,13 @@ class PropView {
     const rotation = this.prop.body.rotation()
     this.current.set(position.x, position.y, position.z)
     this.rotation.set(rotation.x, rotation.y, rotation.z, rotation.w)
+    // A recalled slipper reappears at the glove. Never interpolate it
+    // backwards through the scenery on the first frame after recall.
+    if (!this.enabled || this.prop.weapon === 'tsinelas' && this.previous.distanceToSquared(this.current) > .49) {
+      this.previous.copy(this.current)
+      this.previousRotation.copy(this.rotation)
+    }
+    this.enabled = this.prop.body.isDynamic() && this.prop.body.isEnabled()
   }
 
   interpolate(alpha: number) {
@@ -146,6 +156,8 @@ export class PlaygroundView {
         prop.mesh.visible = false
         continue
       }
+      prop.mesh.visible = prop.prop.body.isEnabled() && prop.prop.body.isDynamic()
+      if (!prop.mesh.visible) continue
       prop.interpolate(alpha)
       const leftMatch = left.target !== null && 'prop' in left.target && left.target.prop === prop.prop
       const rightMatch = right.target !== null && 'prop' in right.target && right.target.prop === prop.prop

@@ -75,6 +75,10 @@ export class PlaceholderRig {
   get leftArmLimited() { return this.leftReach.limited }
   get rightArmLimited() { return this.rightReach.limited }
 
+  headCenter(out: Vector3) {
+    return this.head.localToWorld(out.set(0, 0.19, 0.018))
+  }
+
   constructor() {
     this.root.name = 'PlaceholderHumanoid'
     this.leftHand.name = 'LeftHandAnchor'

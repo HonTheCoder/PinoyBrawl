@@ -123,9 +123,11 @@ export class HybridRagdoll {
   pulling: 'Pulling' | 'Lowering' | 'Holding' = 'Holding'
   pullAssistance = 0
   elapsed = 0
+  recoveryDuration: number = HYBRID_TUNING.recoveryTime
   recoveryBlend = 0
   private loadedSide = 0
   landed = false
+  readonly footContacts: (number | null)[] = [null, null]
   private groundHeight = 0
   private active = false
   get postureActive() { return this.active && this.mode !== null }
@@ -442,15 +444,21 @@ export class HybridRagdoll {
   }
 
   readPosition() {
+    this.footContacts.fill(null)
     if (this.postureActive) {
       this.landed = false
-      for (const { lower } of this.legs) {
+      for (const [index, { lower }] of this.legs.entries()) {
         const foot = lower.body.collider(0)
         this.world.contactPairsWith(foot, other => {
           if (other.isSensor()) return
           this.world.contactPair(foot, other, (manifold, flipped) => {
             if (manifold.numContacts() && manifold.contactDist(0) <= 0.008 && manifold.normal().y * (flipped ? 1 : -1) > 0.65) {
               this.landed = true
+              // The shin centreline can be several cm above a sloping
+              // contact. Retarget the shoe to the actual support plane.
+              const point = flipped ? manifold.localContactPoint1(0) : manifold.localContactPoint2(0)
+              if (point) this.footContacts[index] = this.scratch.copy(point)
+                .applyQuaternion(this.rotation.copy(other.rotation())).y + other.translation().y
               this.groundHeight = this.point(lower.body, this.scratch.set(0, -0.175, 0), this.other).y
             }
           })
@@ -459,7 +467,7 @@ export class HybridRagdoll {
     }
     this.feet.copy(this.pelvis.body.translation()).addScaledVector(UP, -PELVIS_HEIGHT)
     this.velocity.copy(this.pelvis.body.linvel())
-    if (this.mode === 'Recovering') this.recoveryBlend = MathUtils.smoothstep(this.elapsed, 0, HYBRID_TUNING.recoveryTime)
+    if (this.mode === 'Recovering') this.recoveryBlend = MathUtils.smoothstep(this.elapsed, 0, this.recoveryDuration)
   }
 
   stop() {
@@ -667,6 +675,16 @@ export class HybridRagdoll {
     this.steering.setScalar(0)
     this.balance(facing)
     const settle = this.mode === 'Recovering' ? this.recoveryBlend : 0
+    if (this.mode === 'Recovering' && this.recoveryDuration > HYBRID_TUNING.recoveryTime) {
+      // A longer combat get-up starts only on a verified floor. Bleed
+      // residual slide across the whole chain so the pelvis doesn't drift
+      // off its clear standing spot while the planted legs straighten.
+      const brake = 1 - Math.exp(-10 * STEP_SECONDS)
+      for (const { body } of this.parts) {
+        const v = body.linvel()
+        body.applyImpulse(this.impulse.set(-v.x, 0, -v.z).multiplyScalar(brake * body.mass()), true)
+      }
+    }
     for (const { knee } of this.legs) {
       knee.setMotorMaxForce(62)
       knee.configureMotorPosition(0.24 - 0.11 * settle, 3200, 95)

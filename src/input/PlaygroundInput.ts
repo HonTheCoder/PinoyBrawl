@@ -10,6 +10,16 @@ export type PlayerInput = {
   jump: boolean
 }
 
+export const DEFAULT_FIGHT_KEYS = { left: 'KeyQ', right: 'KeyE', brace: 'KeyC', recover: 'KeyR', dodge: 'KeyV' }
+export type FightKeys = typeof DEFAULT_FIGHT_KEYS
+export type FightInput = {
+  strike: number
+  heldStrike?: number
+  brace: boolean
+  recover: boolean
+  dodge?: { forward: number; right: number }
+}
+
 export const LEFT_GRAB = 1
 export const RIGHT_GRAB = 2
 
@@ -33,6 +43,9 @@ export class PlaygroundInput {
   private support = 0
   private dragSeconds = 0
   private strength = 0
+  fightKeys = DEFAULT_FIGHT_KEYS
+  private strike = 0
+  private dodge?: FightInput['dodge']
   private jumpPressed = false
   private grabHeld = 0
   private grabReleased = 0
@@ -56,6 +69,8 @@ export class PlaygroundInput {
     const reset = (reason: string) => {
       this.grabInterruption = reason
       this.keys.clear()
+      this.strike = 0
+      this.dodge = undefined
       this.jumpPressed = false
       this.grabReleased |= this.grabHeld
       this.grabHeld = 0
@@ -63,6 +78,7 @@ export class PlaygroundInput {
       this.setSupport(0)
       this.cancelCarryPress()
     }
+    this.discard = () => reset('Round start')
     this.release = () => {
       if (document.pointerLockElement === canvas) document.exitPointerLock()
     }
@@ -119,6 +135,7 @@ export class PlaygroundInput {
     }, options)
     window.addEventListener('keydown', (event) => {
       if (document.pointerLockElement !== canvas) return
+      if (event.ctrlKey || event.metaKey || event.altKey) return
       if (event.code === 'KeyK' && onTestKnockdown) {
         if (!event.repeat) onTestKnockdown()
         return
@@ -126,6 +143,19 @@ export class PlaygroundInput {
       if (event.code === 'KeyF') {
         event.preventDefault()
         if (!event.repeat && this.carryPressedAt === null) this.carryPressedAt = performance.now()
+        return
+      }
+      if (Object.values(this.fightKeys).includes(event.code)) {
+        event.preventDefault()
+        if (!event.repeat && event.code === this.fightKeys.left) this.strike = LEFT_GRAB
+        if (!event.repeat && event.code === this.fightKeys.right) this.strike = RIGHT_GRAB
+        if (!event.repeat && event.code === this.fightKeys.dodge) {
+          this.dodge = {
+            forward: Number(this.keys.has('KeyW')) - Number(this.keys.has('KeyS')),
+            right: Number(this.keys.has('KeyD')) - Number(this.keys.has('KeyA')),
+          }
+        }
+        this.keys.add(event.code)
         return
       }
       if (!MOVEMENT_KEYS.has(event.code)) return
@@ -148,7 +178,8 @@ export class PlaygroundInput {
     }, options)
   }
 
-  private readonly release: () => void
+  readonly discard: () => void
+  readonly release: () => void
   private readonly syncCapture: () => void
 
   private get shiftHeld() {
@@ -163,6 +194,12 @@ export class PlaygroundInput {
   setSupport(mask: number) {
     if (!(mask & this.support)) this.clearDrag()
     this.support = mask
+  }
+
+  spectatorMove() {
+    const held = (key: string) => Number(this.keys.has(key))
+    return { forward: held('KeyW') - held('KeyS'), right: held('KeyD') - held('KeyA'),
+      up: held('Space') - Number(this.shiftHeld) }
   }
 
   read(grounded: boolean, anchored: boolean, validHands: number) {
@@ -197,6 +234,16 @@ export class PlaygroundInput {
     return this.grabSample
   }
 
+  readFight(): FightInput {
+    const strike = this.strike
+    const dodge = this.dodge
+    this.strike = 0
+    this.dodge = undefined
+    const heldStrike = (this.keys.has(this.fightKeys.left) ? LEFT_GRAB : 0)
+      | (this.keys.has(this.fightKeys.right) ? RIGHT_GRAB : 0)
+    return { strike, heldStrike, dodge, brace: this.keys.has(this.fightKeys.brace), recover: this.keys.has(this.fightKeys.recover) }
+  }
+
   readCarry(): CarryInput {
     this.carrySample.heldSeconds = this.carryPressedAt === null ? null : (performance.now() - this.carryPressedAt) / 1000
     this.carrySample.releasedSeconds = this.carryReleasedSeconds
@@ -206,7 +253,8 @@ export class PlaygroundInput {
     return this.carrySample
   }
 
-  cancelCarryPress() {
+  cancelCarryPress(onlyIfPressed = false) {
+    if (onlyIfPressed && this.carryPressedAt === null && this.carryReleasedSeconds === null) return
     this.carryPressedAt = null
     this.carryReleasedSeconds = null
     this.carryCancelled = true

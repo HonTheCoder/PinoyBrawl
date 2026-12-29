@@ -4,7 +4,52 @@ The root Vite app loads the playground through `src/main.ts`. The playground run
 
 ## Milestone 1F ownership
 
-The public route loads Bulalo Breakdown, the base humanoid and the hybrid controller. The title is a snapshot drawn with the same scene and camera. It refreshes on resize or a settings change. Play acquires the pointer. After capture loss one fixed step processes cleanup before local suspension. Returning to the title resets the controller and the original prop transforms in the resident world. No public scene switch or debug override is read in production.
+The public route loads a local duel on Bulalo Breakdown. The title is a snapshot drawn with the same scene and camera. Play acquires the pointer. Capture loss suspends the duel clock and clears pending inputs. Rematch and return to title restore both controllers, the original prop transforms, arena motion and effects. Development scene URLs still open the solo physics playground.
+
+## Local duel
+
+`Duel` advances one 60 Hz tick before each world step and resolves both eliminations after movement. The human and sparring opponent share the same controller, jointed knockdown and floor clearance checks. Combat adds velocity before the normal capsule sweep. Two-hand lifts require leverage, with a seven-tick tolerance between button releases. A strained grip needs a new press.
+
+`Fighter` tracks stagger, balance and consciousness. An exhausted fighter has a three-second knockout window. A fresh qualifying impact can finish the round. Otherwise the fighter gets up once supported and has short protection from another stun. Ring-outs respect confirmed hanging grips. A draw is possible. At three minutes an inward-moving boundary is announced five seconds before it becomes dangerous. Platform destruction is still future work.
+
+`Contact` sweeps a glove or each loaded collider and checks obstruction. A strike spends its contact once. Released projectiles use point velocity and a limited attribution window. Skeleton animation, impact audio and trails run separately from damage. The rival uses a separate skeleton and jersey palette. The duel camera starts elevated without changing aim sensitivity. Low cover references the floor during jumps.
+
+| F-equipped item | Hands | Attack cycle at 60 Hz | F release |
+| --- | --- | --- | --- |
+| Tsinelas | Right, left stays available | E throws, 54 ticks before recall | Tap drops, hold throws without recall |
+| Walis Tingting | Right, left stays available | 37 ticks | Drop only |
+| Dos por Dos | Right, left stays available | 45 ticks | Drop only |
+| Tabo | Right, left stays available | 28 ticks | Tap drops, hold throws |
+
+The first few frames of a punch double as its windup. A held fist charges for another 36 ticks. Release commits the heading and starts the active window. Tap punches take 19 ticks, the follow-up or counter takes 15, and the finishing hook takes 24. An unblocked hit opens a 39-tick window to alternate hands. Missing with at least 60% charge commits to a 39-tick overstep through the capsule solver. A wall, block or hit stops the fist. The stumble has no self-damage or invulnerability.
+
+Both duel controllers use 19 m/s² on the way up and 25 m/s² on the way down. A level jump reaches about 0.9 m on tick 18 and lands on tick 35. This adjustment applies only to controlled locomotion. Loose props, dynamic ragdolls and practice scenes keep world gravity. A dodge travels about 2.19 m in open space and still passes through the normal character collision solver. The CPU checks at least 2.35 m of clearance before a side dodge.
+
+After pickup the weapon uses the faster swing drive for 18 ticks to draw the handle across the body, including pickups behind the opposite hip. The weapon mesh follows the interpolated body before hand IK. When the arm reaches its limit, a final collision-checked adjustment of up to 18 cm seats the visible handle in the glove. This correction is discarded on the next interpolation. Damage still uses the physical collider.
+
+### Comic dialogue and sound
+
+`Banter` consumes contact events with the actor and item that caused the reaction. A swing or throw sets up a short exchange. Only a confirmed hit or block can queue a reply. Bare-hand hits can alternate a short clip with an original aside. The match clock drives these windows, while one audio source at a time plays the corresponding part of a local recording. The pause and rematch paths stop any voice and clear captions.
+
+The optional local soundboard is served from the host's application data directory through the loopback-only dev and preview middleware in `vite.config.mjs`. The library contains the argument, reaction sprite and Nani victory audio. Only original stings are imported as game assets. See [playtest and release notes](PLAYTEST.md) for trigger timing and rights review.
+
+`RoundShow` renders the cast and cutaway props without ticking Rapier. `ShowTiming.ts` sets the server and client schedule. Solo holds the first shot during a cold audio decode. Online clients seek to the shared scene time and send one skip vote per seat. `Portrait.ts` removes raised facial overlays once per shared mesh and projects character artwork in bind space. Per-fighter uniforms drive blinks and speech from the recording. Bulalord always leads the complaint. A guest rig fills the role when needed.
+
+The long-term HP pool and short-term balance bar recover independently. A fighter records a grip only on the transition from zero to a successful opponent grip. The server sends the confirmed hit participants and match stats. This keeps a reply on the fighter who was actually hit, even in four-player rooms.
+
+## Private matches
+
+`apps/server/src/rooms.mjs` owns the private room, roster, host permissions, ready state, 20-second reconnect window and voice signaling. The same-origin WebSocket uses a six-character room code for entry and a separate reconnect token. Lobby and game state live in memory for one Node process. `match.mjs` loads the furnished GLB and arm dimensions in Node. `Battle.ts` steps one shared Rapier world at 60 Hz. All clients send movement, buttons and aim. The host has no special combat authority.
+
+The server sends state at 20 Hz. Prop transforms are quantized and delta filtered. A full refresh follows reconnect and repeats every two seconds. Active ragdolls carry the eleven segment poses. `RoomView` interpolates the latest two snapshots while the orbit camera responds locally. The renderer uses the same GLB skeletons, hand targets and comic impact effects as solo. All clients load before the synchronized argument. Unanimous skip votes end the scene immediately. The chant starts on the transition to play.
+
+`SpectatorCamera` scores recent action and nearby threats from server snapshots. Directed shots hold for at least 168 ticks unless the subject goes out. The last two fighters share a frame. Follow locks to one survivor. Free flight sweeps a camera sphere inside arena limits. No spectator movement is transmitted.
+
+Voice uses opt-in WebRTC audio between room members with one designated offerer per pair. The server passes signaling messages, never records voice, and handles no media. Participant clients attenuate audio from 3 to 16 meters during play. Eliminated fighters move to a separate voice group. Results restore shared voice. The mesh is limited to four private participants.
+
+The game has no per-use weapon wear. A held item is still a physics body during windup and follow-through. The long end rotates using a bounded torque and the palm spring compensates for the offset between the handle and the centre of mass. Land a left jab before a Walis or Dos por Dos swing to step into the swing. A missed jab gives no step. A strike pressed during the last six dodge ticks can start on recovery.
+
+The CPU walks to a visible drop or settled weapon, claims it through the same reach checks and uses its own carry session. Each throw records its intended opponent. E reserves the single physical slipper until the right glove has space to receive it. Recall has no return hit. Releasing F during flight relinquishes ownership. Knockdowns release other weapons while the slipper waits for recovery.
 
 | State | Body and movement authority | Balance and pose |
 | --- | --- | --- |
@@ -19,6 +64,16 @@ The public route loads Bulalo Breakdown, the base humanoid and the hybrid contro
 
 The controller derives the state from the same locks, mode and ledge phase that own movement. The optional arm profile is a fixed measurement of the bind pose. Contact acquisition, physics and gameplay never read animated bone transforms. The GLB adapter rotates each rigid-length bone and reports shoulder, elbow or reach limits. See [1F measurements and test procedure](MILESTONE-1F.md).
 
+## Bulalo Breakdown
+
+The public game loads `bulalord_breakdown_furnished.glb` once. The loader detaches the seven review weapons. The remaining 232 placements include 55 independent rigid bodies. Smaller items such as bottles in a crate stay with their supports. The kitchen broom is an ordinary prop. Only structural batches form the 28 fixed collision meshes.
+
+`WeaponDrops` shuffles four detached models at round start. Each model keeps its authored pad and clearance test. A rematch changes the opening pair. The bodies start as hidden kinematic sensors with empty collision groups. Hovering uses visual copies. Only a successful hand or carry claim enables physical handling. At 17 seconds two clear pads are marked. At 20 seconds they become available. At 97 seconds only vacated slots can advertise a refill for 100 seconds. A blocked pad waits. During the two match gusts, the wind directly drives the 22 closest loose props plus carried or load-bearing items. Contacts can wake more bodies.
+
+`BulaloMotion` advances the e-bike and water on simulation ticks. The bike follows the exported lane at 4 m/s. It brakes in solo practice. In a duel it sounds a horn and can hit each fighter once per pass for 54 base balance damage and a sideways shove. It collides with props, and fighters use a rounded box contact check to avoid pinning. Its three wheels turn according to distance travelled. When the bike leaves the road, the collider moves to the entry without sweeping backwards across the lane. Foam travels toward the spillway at 3.22 m/s. The current pushes a submerged player toward the outlet until they catch a fixed grip. Leaving the recovery boundary eliminates a fighter in a duel and resets the player in practice. The canal bed stays playable.
+
+A hard landing or sustained tip can spill each water pitcher once. Water spreads over a flat floor to a 1.32 m radius and dries within 12 seconds. Wet ground reduces traction for grounded fighters. The CPU avoids targeting items inside a puddle.
+
 ## Character layers
 
 1. **Core controller** — Rapier resolves movement and contact for a position-based kinematic capsule. The controller owns acceleration, facing, grounding and jumping. Gravity drives dynamic props and is integrated for the kinematic player. The world runs at a fixed 60 Hz. The main loop limits catch-up after stalls and interpolates render transforms between steps.
@@ -27,9 +82,11 @@ The controller derives the state from the same locks, mode and ledge phase that 
 
 World, player and prop colliders have separate interaction groups. Static geometry and dynamic props participate in character and camera queries. The player's own capsule is excluded from the camera query.
 
+During an active brace the rig reads each shin's support point from Rapier, lowers the visual pelvis within leg reach and solves the knee bend with the shoe level. A 90 ms contact grace period filters short gaps between physics contacts. With no support, the legs follow the physical swing.
+
 ## Input priority
 
-Each fixed step processes capture changes, reset, invalidation and knockdown first. Existing suspension or recovery consumes jump and F input, including the final release step. A new mouse grip blocks pickup, and an existing F session reserves both hands. A grounded, unanchored player can sprint. WASD steers relative to camera yaw in both modes.
+Each fixed step processes capture changes, reset, invalidation and knockdown first. Existing suspension or recovery consumes jump and F input, including the final release step. A new mouse grip blocks pickup. A carried prop reserves both hands and a weapon reserves the right. A grounded, unanchored player can sprint. WASD steers relative to camera yaw in both modes.
 
 Only the previous step's confirmed supports that remain held and valid can spend a Shift drag. Camera pitch feeds aim separately. Releasing the final grip clears pending input, and grounding comes from contact or a checked recovery. The HUD separates active upward force above body weight from total tension. See [1E.1 measurements and QA](MILESTONE-1E.1.md).
 
@@ -73,7 +130,13 @@ Mouse deltas always orbit the camera. A held Shift key and a solver-confirmed fi
 
 Any tagged surface with a configured standing height can offer a ledge transition. The step-up platform and climbing block both use it. With both hands in the upper 0.40 m of the same face, move toward the surface and initiate a Shift-drag down. Once started, the checked transfer continues while a hand remains attached. The controller checks the upward and inward capsule sweeps and verifies deck support with a downward ray. The capsule rises outside the lip at up to 0.84 m/s, crosses at up to 1.08 m/s with 0.065 m of feet clearance, then settles onto the deck. The route accelerates and brakes at up to 3.6 m/s² and retries clearance after 0.25 s if the path is blocked. Per-tick movement still goes through Rapier. Either hand remains attached until released, and releasing both hands restores ordinary movement from the collision-resolved position.
 
-Hand aim and view pitch both reach 87° up or down at 0.0025 rad per mouse pixel (about 0.143°). The camera sphere sweep shortens the boom at the floor, walls, and overhead geometry while keeping the aim direction unchanged.
+Hand aim reaches 87° up or down at the base sensitivity of 0.0025 rad per mouse pixel. The camera sums signed mouse movement on each axis independently. A flick takes effect in the current frame, with a peak rate of 14 rad/s per axis. Excess input expires at the end of the frame. Intermediate collision sweeps share the frame's elapsed time.
+
+The centered third-person camera uses a 4.6 m boom and a fixed 68° vertical field of view during play. A large prop in either hand gradually adds up to 0.45 m of distance in open space. Its longest dimension determines the allowance, so swinging or turning the object does not keep changing the framing. Held objects still collide with the lens.
+
+F carry eases the camera toward the right shoulder when there is room. Steering and release direction keep the mouse bearing. The camera raises its viewing angle near the canal when looking toward the water. Small rings mark visible hand targets during acquisition. Charging F projects a short flight estimate using the actual launch impulse, gravity and a centreline ray. Red indicates a blocked launch. The estimate ends at the first hit or 0.45 seconds and omits wind and bounces.
+
+The camera checks the height of nearby cover independently of character facing. When there is room above a low fence, it raises the lens on the orbit and checks the diagonal sightline to the chest. A full sphere still sweeps the lens path. Walls, roofs and blocked sightlines keep the closer shoulder fallback. During a turn, the lens follows the reachable part of the mouse arc and can stop against a wall. Further input into the wall is limited so aim cannot accumulate a hidden turn. Reversing the mouse takes effect on the next frame. The camera waits 120 ms before easing out of an obstruction. The scenery stays opaque.
 
 | Hanging setting | Initial tuning |
 | --- | --- |
@@ -101,7 +164,7 @@ The physics part names, world transforms, and grip anchors are independent of GL
 
 ## Prop carry and charged throws
 
-`PropCarry` is the sole writer of the carry session, its attachment ID, and its hand reservation. A held mouse button or active mouse grip takes priority over pickup. Mouse buttons pressed during carry require a fresh press after release. Pickup first excludes props behind the character and checks 1.2 m reach and line of sight from both shoulders. It prefers a camera target with at least 0.78 aim alignment at both contact points. Otherwise it ranks nearby props by character-facing alignment and distance, with a minimum facing alignment of 0.34. During carry, an unavailable hand retains its last prop-local point. The HUD exposes each hand fit, the session ID, and the reason and owning subsystem when a carry ends.
+`PropCarry` owns the carry session, its attachment ID and hand reservation. A held mouse button or active mouse grip takes priority over pickup. Mouse buttons pressed during carry require a fresh press after release. Pickup checks reach and line of sight from the required hands. In a duel, the fallback ranks nearby props by distance, camera direction and body facing, including low objects at the feet. The F prompt shows the selected item's name. An early press can wait nine ticks for a target. The release belonging to a successful pickup cannot drop the item. A blocked charged throw leaves the object in hand for another try.
 
 The fixed-step carry solver acceleration-limits the yaw, shoulder-relative goal offset, and player follow velocity separately. The drive can lead the actual load bearing by at most 0.75 rad. The rendered shoulders turn toward the actual load, leaving arm fit independent of the drive and its ownership. A rapid turn tucks and lowers the goal and feeds only 30% of offset velocity into the spring. A Rapier shape sweep limits the goal near obstacles. The damped spring applies a capped impulse at the center of mass with partial gravity support. Angular damping multiplies a bounded angular acceleration by the body's world inertia tensor. Wall, floor, player, and prop contacts use Rapier's actual body velocities. The walk controller's extra push impulse is disabled during F carry.
 
@@ -132,6 +195,14 @@ All carry and throw settings are in `src/interactions/carryTuning.ts`.
 The prototype uses Three.js Y-up, one world unit per meter, local +Z visual forward and a feet-level origin centered between the feet. The placeholder is approximately 1.8 m tall. Confirm forward direction, import scale, root alignment and hand socket transforms with the character team before final rig production.
 
 The placeholder uses independent `LeftHandAnchor` and `RightHandAnchor` groups on the animated arms. A shared GLB rig can map these sockets to hand bones for cosmetic attachments and future interactions. Bind imported clips to the visual rig under the controller root. The prototype expects controller-driven translation, so authored root motion will need to be extracted or kept in place. Keep the collider dimensions independent of meshes, socket positions and cosmetics.
+
+## Duel movement and impacts
+
+The simulation runs at 60 Hz. A dodge commits to the movement keys sampled on the press and the current camera bearing. With no direction the fighter steps back. The 18-tick action uses the existing capsule movement and has a 54-tick cooldown from activation. A frontal brace timed within eight ticks of impact opens a 27-tick counter window. A 34-tick rearm prevents rapid tapping from maintaining that window.
+
+Easy, Normal and Hard vary decision delays, combo selection, spacing, grab responses and weapon tactics. The sparring CPU supplies movement, attack, grab and brace inputs to the same fighter rules. It checks escape lanes with a capsule sweep and floor probe and can strike loose furniture that blocks pursuit. Each controller limits movement toward the other fighter, leaving sideways and retreat inputs available. Recovery also reserves space for a standing capsule. A committed attack keeps its original bearing. Equipped weapons contact furniture and the world. Fighter hits use the active attack sweep. Releasing the tool restores the usual prop collision groups.
+
+The duel tracks 12 designated props by marker ID. Punches use the first collider hit. Swing damage requires moving tool contact. Loose impacts use the velocity change along a contact normal. Broken bodies stay disabled until rematch, which restores their starting transforms. The renderer separates the actual mesh into up to four cosmetic pieces with no additional gameplay colliders.
 
 ## Physics regressions
 

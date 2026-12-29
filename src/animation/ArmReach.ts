@@ -44,12 +44,12 @@ export class ArmReach {
     this.reason = ''
   }
 
-  private constrain(p: Vector3) {
+  private constrain(p: Vector3, weapon = false) {
     // A palm can come inward in front of the chest, never behind or across it.
     if (p.lengthSq() < 1e-7) p.set(0, -1, 0)
     p.clampLength(this.min, this.max)
-    p.z = Math.max(-0.045, p.z)
-    const inward = 0.045 + 0.155 * MathUtils.smoothstep(p.z, 0.03, 0.25)
+    p.z = Math.max(weapon && this.side * p.x > -.06 ? -.16 : -.045, p.z)
+    const inward = 0.045 + (weapon ? .43 : .155) * MathUtils.smoothstep(p.z, 0.03, weapon ? .18 : .25)
     p.x = this.side * Math.max(-inward, this.side * p.x)
     if (p.lengthSq() < this.min ** 2) {
       const outward = Math.sqrt(Math.max(0, this.min ** 2 - p.y ** 2 - p.z ** 2))
@@ -58,7 +58,7 @@ export class ArmReach {
     }
   }
 
-  update(dt: number, target: Vector3 | null, rest: Vector3, locked: boolean) {
+  update(dt: number, target: Vector3 | null, rest: Vector3, locked: boolean, weapon = false) {
     const tuning = REACH_MOTION
     if (!this.amount) {
       this.point.copy(rest)
@@ -67,7 +67,7 @@ export class ArmReach {
     }
     this.goal.copy(target ?? rest)
     const distance = this.goal.length()
-    this.constrain(this.goal)
+    this.constrain(this.goal, weapon)
     this.gap = target ? this.goal.distanceTo(target) : 0
     this.reason = this.gap < 0.003 ? '' : distance > this.max ? 'Reach limit'
       : distance < this.min ? 'Elbow limit' : 'Shoulder limit'
@@ -80,6 +80,14 @@ export class ArmReach {
       // A new lock can be far away even at full IK weight (e.g. a prop
       // crossing an empty reach). Finish accelerating into it before tracking.
       const gap = this.point.distanceTo(this.goal)
+      if (weapon && locked && this.amount === 1) {
+        // The weapon is already interpolated. Follow its handle through
+        // the fast part of a swing without adding another spring delay.
+        this.following = true
+        this.point.lerp(this.goal, Math.min(1, 16 * step / Math.max(.001, gap)))
+        this.velocity.setScalar(0)
+        continue
+      }
       this.following = locked && this.amount === 1 && gap <= tuning.speed * (this.following ? dt * 2 : dt)
       if (this.following) {
         // The latched contact already has physics interpolation. Catch up

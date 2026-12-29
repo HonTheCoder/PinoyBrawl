@@ -17,8 +17,8 @@ import { PropTargeting } from '../src/interactions/PropTargeting.ts'
 import { StickyHands } from '../src/interactions/StickyHands.ts'
 import { ArenaWind } from '../src/physics/ArenaWind.ts'
 import { DEFAULT_WIND, Windstorm } from '../src/physics/Windstorm.ts'
-import { loadArena, PROPS } from '../src/physics/BulaloArena.ts'
-import { CAMERA_RADIUS, createPhysics, createWorld, STEP_SECONDS as dt, PLAYER_GROUPS, WORLD_GROUPS } from '../src/physics/playgroundPhysics.ts'
+import { createArenaProp, FURNISHED, loadArena, PROPS } from '../src/physics/BulaloArena.ts'
+import { CAMERA_GROUPS, CAMERA_RADIUS, createPhysics, createWorld, STEP_SECONDS as dt, PLAYER_GROUPS, WORLD_GROUPS } from '../src/physics/playgroundPhysics.ts'
 import { HybridRagdollView } from '../src/rendering/HybridRagdollView.ts'
 
 await R.init()
@@ -124,14 +124,15 @@ test('authored metre-scale skin, gait blend, no root drift and independent palm 
   assert(at(fallback.leftHand).z > at(fallback.rightHand).z)
 })
 
-test('blockout spawns, authored supports, road, floor, wall, sprint, jump, camera and respawn', async t => {
+test('furnished arena spawns, authored supports, road, floor, wall, sprint, jump, camera and respawn', async t => {
   const { player, world, props, run, tick, spawns, surfaces } = await game(t)
   assert.equal(spawns.length, 4)
   assert.equal(surfaces.length, 28)
   assert(player.grounded && Math.abs(player.position.y) < 0.01)
-  assert.deepEqual(props.map(p => p.label), PROPS.map(p => p.label))
+  assert.deepEqual(props.slice(0, PROPS.length).map(p => p.label), PROPS.map(p => p.label))
   for (const [i, prop] of props.entries()) {
-    assert(Math.abs(prop.body.mass() - PROPS[i].kg) < 0.01)
+    if (PROPS[i]) assert(Math.abs(prop.body.mass() - PROPS[i].kg) < 0.01)
+    assert(prop.body.mass() > 0)
     assert(prop.body.principalInertia().x > 0)
     assert(Math.abs(prop.body.linvel().y) < 0.1)
   }
@@ -267,6 +268,130 @@ test('a low free wrist can sweep up to the next hold without releasing the suppo
   assert(body.wristError() < 0.02)
 })
 
+test('furnished placements appear once and the bike and foam advance only on world ticks', async t => {
+  const { map, visuals, props, player, world, motion } = await game(t)
+  const names = new Set()
+  for (const root of [map, ...visuals.values()]) root.traverse(node => {
+    if (!node.userData.kind) return
+    assert(!names.has(node.name), node.name)
+    names.add(node.name)
+  })
+  assert.equal(names.size, 232)
+  assert(!props.some(prop => prop.grip))
+  assert.equal(props.length, 55)
+  assert(names.has('walis_tambo_01')) // The kitchen broom is a normal prop.
+  assert(props.some(prop => visuals.get(prop).children[0].name === 'serving_tray_01'))
+  const bike = map.getObjectByName('E_Bike')
+  const wheel = bike.getObjectByName('Wheel_Front')
+  const foam = map.getObjectByName('Kanal_Foam').geometry.attributes.position
+  const water = map.getObjectByName('Kanal_Current').geometry.attributes.position
+  const initial = [bike.position.x, foam.getX(0), water.getY(0)]
+  const advance = n => {
+    for (let i = 0; i < n; i++) {
+      motion.step(player.position)
+      world.step()
+    }
+    motion.render(1)
+  }
+  advance(30)
+  assert(Math.abs(bike.position.x - initial[0] - 2) < 1e-5)
+  assert(Math.abs(wheel.rotation.x * bike.userData.wheel_radius_m - 2) < 1e-5)
+  assert(Math.abs(foam.getX(0) - initial[1] - 1.61) < 1e-4)
+  assert.notEqual(water.getY(0), initial[2])
+  const sample = [bike.position.x, foam.getX(0), water.getY(0)]
+  motion.render(1)
+  assert.deepEqual([bike.position.x, foam.getX(0), water.getY(0)], sample)
+  const vehicle = world.castRay(new R.Ray({ x: bike.position.x, y: 3, z: bike.position.z },
+    { x: 0, y: -1, z: 0 }), 2, true, undefined, PLAYER_GROUPS).collider.parent()
+  assert(vehicle.isKinematic())
+  assert(Math.abs(vehicle.translation().x - bike.position.x) < 1e-5)
+  let wrapped = false
+  for (let i = 0; i < 240; i++) {
+    const x = bike.position.x
+    advance(1)
+    if (x > bike.position.x) wrapped = true
+    assert(Math.abs(vehicle.linvel().x) < 4.01)
+  }
+  assert(wrapped)
+  motion.reset()
+  assert.deepEqual([bike.position.x, foam.getX(0), water.getY(0)], initial)
+  assert.equal(wheel.rotation.x, 0)
+})
+
+test('canal flow, edge framing, and recovery distinguish the channel, a ledge grab and a fall', async t => {
+  const { world, motion } = await game(t)
+  const feet = new Vector3(0, -1.03, 10.2)
+  const calm = new Vector3()
+  assert(motion.waterForce(feet, 0, calm).x > 0)
+  assert.equal(motion.waterForce(feet, 1, calm).length(), 0)
+  assert.equal(motion.beyondRecovery(feet, 0), false)
+  feet.z = 11.65
+  assert.equal(motion.beyondRecovery(feet, 0), true)
+  assert.equal(motion.beyondRecovery(feet, 2), false)
+  feet.set(0, 0, 8.84)
+  assert.equal(motion.waterForce(feet, 0, calm).length(), 0)
+  const camera = new PerspectiveCamera(68, 16 / 9, .04, 90)
+  const head = feet.clone().setY(1.45)
+  const orbit = new OrbitCamera()
+  for (let i = 0; i < 110; i++) {
+    motion.step(feet)
+    world.step()
+    orbit.advanceLook(dt)
+    orbit.follow(camera, world, feet, dt, head, null, null, false, motion.canalView(feet, 0))
+    assert.equal(orbit.controlYaw, 0)
+    assert(Math.abs(orbit.boomDistance - 4.6) < .001)
+  }
+  // At the default angle the street curb previously hid the water.
+  const towardsWater = new Vector3(0, -.67, 10.88).sub(camera.position)
+  const length = towardsWater.length()
+  assert(!world.castRay(new R.Ray(camera.position, towardsWater.normalize()), length, true,
+    R.QueryFilterFlags.ONLY_FIXED, CAMERA_GROUPS))
+})
+
+test('a knockdown across the kitchen counter can recover on the clear floor and walk away', async t => {
+  const { player, body, run } = await game(t, { x: 4.63, y: .001, z: -5.96, heading: east })
+  assert(player.knockDown({ x: 3.2, y: .72, z: 0 }))
+  run(155, 0, 0)
+  assert.equal(body.mode, null)
+  assert(player.grounded && Math.abs(player.position.y) < .02)
+  const before = V(player.position)
+  run(30, 0, 0, east, { ...idle, forward: -1 })
+  assert(before.distanceTo(player.position) > .3)
+})
+
+test('low wall grips plant the skinned shoes, high hangs leave them free and both release', async t => {
+  for (const pitch of [0, .61]) {
+    const { player, body, tick, hands } = await game(t, { x: 4.65, z: -7, y: .001, heading: east })
+    const rig = new HumanoidRig(await parse(HUMANOID))
+    const view = new HybridRagdollView(body)
+    t.after(() => rig.dispose())
+    let samples = 0
+    for (let frame = 0; frame < 230; frame++) {
+      tick(frame < 100 ? 3 : 0, pitch, east, idle, emptyF, 0)
+      rig.root.position.copy(player.position)
+      rig.root.rotation.y = player.heading
+      const visible = view.update(!!body.mode, 1, player.heading, dt, player.recoveryPosition, body.recoveryBlend, null, true)
+      rig.animate(dt, player.speed, player.grounded)
+      rig.applyMotion(dt, player.resolvedAcceleration, player.speed, 0, player.landing, 0, body.mode === 'Hanging')
+      rig.poseHands(dt, hands.leftAnchor?.point, hands.rightAnchor?.point, visible ? view : undefined,
+        body.recoveryBlend, player.supportHands, body.postureActive)
+      if (frame < 55 || frame >= 100 || (pitch && body.landed)) continue
+      assert.equal(player.supportHands, 3)
+      for (const side of ['left', 'right']) {
+        const foot = rig.root.getObjectByName('draft_' + side + 'Foot')
+        const sole = at(foot).y - .147
+        if (!pitch) {
+          assert(Math.abs(sole) < .015)
+          assert(new Vector3(0, 1, 0).applyQuaternion(foot.getWorldQuaternion(new Quaternion())).y > .98)
+        } else if (frame === 95) assert(sole > .1)
+      }
+      samples++
+    }
+    assert(samples > 20)
+    assert(player.grounded && !body.mode)
+  }
+})
+
 test('one and two hand manual crate, mass-limited reaction, no F theft, no flight or stuck grip', async t => {
   const { hands, run, tick, player, props, carry, max } = await game(t, { x: 6.59, z: 2.4, y: 0.001, heading: 0 })
   const crate = props.find(p => p.label === 'Plastic crate')
@@ -352,9 +477,56 @@ test('authored props keep local grips, resist single-hand lift by weight and lif
   t.diagnostic(JSON.stringify(results))
 })
 
+test('weapon placements are absent from the arena, its physics and round resets', async t => {
+  const { map, world, visuals, props, motion } = await game(t)
+  const source = await model(FURNISHED)
+  const weapons = source.children.filter(node => node.userData.weapon)
+  assert.equal(weapons.length, 7)
+  const check = () => {
+    for (const node of weapons) {
+      for (const root of [map, ...visuals.values()]) assert(!root.getObjectByName(node.name), node.name)
+    }
+    world.forEachRigidBody(body => {
+      if (body.isDynamic() && body.isEnabled()) assert(props.some(prop => prop.body === body))
+    })
+  }
+  check()
+  motion.reset()
+  world.step()
+  check()
+})
+
+test('individual weapon fixtures retain their handle, lift and drop physics outside the spawn list', async t => {
+  const rig = new HumanoidRig(await parse(HUMANOID))
+  t.after(() => rig.dispose())
+  for (const [id, x, z, yaw] of [
+    ['hanger_01', 5.688, -4.193, 0], ['tsinelas_01', -5.698, 1.565, 0],
+    ['walis_01', -3.498, -4.823, 3 * Math.PI / 4], ['walis_tingting_01', 6.452, 2.2, Math.PI / 4],
+    ['dos_por_dos_01', -6.187, 1.574, Math.PI], ['sinturon_01', 3.208, 1.015, 0],
+    ['tabo_01', 3.12, -4.819, 0],
+  ]) {
+    const { world, player } = await game(t, { x, y: .001, z, heading: yaw })
+    const source = await model(FURNISHED)
+    const { prop } = createArenaProp(world, source.getObjectByName(id))
+    for (let i = 0; i < 32; ++i) world.step()
+    const carry = new PropCarry(world, [prop], rig.arms)
+    const tap = { ...emptyF, releasedSeconds: .08 }
+    carry.step(tap, true, 0, player, look(yaw, -.95))
+    assert(carry.state.prop === prop, id)
+    assert(V(carry.leftTarget.localPoint).distanceTo(prop.grip) < .001)
+    for (let i = 0; i < 100; i++) {
+      carry.step(emptyF, true, 0, player, look(yaw, .28))
+      world.step()
+    }
+    assert(prop.body.translation().y > .65 && carry.state.handStatus === 3, id)
+    carry.step(tap, true, 0, player, look(yaw, .28))
+    assert.equal(carry.reservedHands, 0)
+  }
+})
+
 test('F can lift the compound table with a cup on top, swing and drop, charge cap and mass-dependent throws', async t => {
   async function launch(start, label, pitch, yaw, clearTable = false) {
-    const { tick, run, carry, max, world, props } = await game(t, start)
+    const { tick, run, carry, max, world, props, player } = await game(t, start)
     if (clearTable) world.removeRigidBody(props.find(prop => prop.label === 'Baso').body)
     const tap = { ...emptyF, releasedSeconds: 0.04 }
     tick(0, pitch, start.heading, idle, tap)
@@ -369,8 +541,15 @@ test('F can lift the compound table with a cup on top, swing and drop, charge ca
     assert.equal(carry.state.prop, prop)
     tick(0, 0.28, yaw, idle, { ...emptyF, heldSeconds: 3.1 })
     assert.equal(carry.state.charge, 1)
+    const velocity = V(prop.body.linvel())
+    const preview = new Vector3()
+    const status = carry.previewThrow(preview, player, look(yaw, .28))
+    assert.equal(status, label === 'Dining table' && !clearTable ? 'blocked' : 'clear')
+    assert(Number.isFinite(preview.length()))
+    assert(velocity.equals(prop.body.linvel()))
     tick(0, 0.28, yaw, idle, { ...emptyF, releasedSeconds: 3.2 })
     assert.equal(carry.reservedHands, 0)
+    assert.equal(carry.previewThrow(preview, player, look(yaw, .28)), null)
     if (label === 'Dining table' && !clearTable) {
       assert.equal(carry.state.releaseReason, 'Dropped: throw path blocked')
       return 0
@@ -889,7 +1068,7 @@ test('Bulalo grips survive strong outward, diagonal, up and down gusts with live
   }
 })
 
-test('Bulalo | the lens follows continuous pointer turns beside the stall, railing and house', async t => {
+test('Bulalo | sustained wall turns stop at cover and respond immediately to reversal', async t => {
   const { world } = await game(t)
   const probe = new R.Ball(CAMERA_RADIUS - .005)
   for (const [x, z, heading] of [[0, -4.84, Math.PI], [9.2, 1, east], [6.6, 1, east], [4.65, -7, east]]) {
@@ -899,21 +1078,24 @@ test('Bulalo | the lens follows continuous pointer turns beside the stall, raili
     const head = new Vector3(x, 1.6, z)
     const chest = new Vector3(x, 1.18, z)
     orbit.reset(heading)
-    let stalled = 0
     let offscreen = 0
     for (let frame = 0; frame < 320; frame++) {
-      const previous = camera.position.clone()
+      const previous = camera.rotation.y
       const turning = frame > 2 && frame < 250
-      if (turning) orbit.lookPointer(72, frame % 60 < 30 ? 24 : -24)
+      if (turning) orbit.lookPointer(frame < 130 ? 72 : -72, frame % 60 < 30 ? 24 : -24)
       orbit.update(camera, world, feet, dt, head)
       camera.updateMatrixWorld()
       const focus = chest.clone().project(camera)
       if (focus.z > 1 || Math.abs(focus.x) > 1 || Math.abs(focus.y) > 1) offscreen++
-      if (turning && previous.distanceTo(camera.position) < .0001) stalled++
+      const turn = camera.rotation.y - previous
+      // It is valid to stop at a solid wall. Routing all the way around
+      // the fighter in the opposite direction makes the view spin.
+      if (turning) assert(frame < 130 ? turn <= .0001 : turn >= -.0001)
+      if (frame === 3 || frame === 130) assert(Math.abs(turn) > .025, 'unresponsive mouse at x=' + x)
+      if (frame >= 250) assert(Math.abs(turn) < .01)
       assert(!world.intersectionWithShape(camera.position, new Quaternion(), probe, undefined, PLAYER_GROUPS))
       assert(camera.position.distanceTo(head) >= .63)
     }
-    assert.equal(stalled, 0, 'Lens stalled at x=' + x)
     assert.equal(offscreen, 0, 'Lost framing at x=' + x)
     // Track the upper torso through rapid vertical reversals at 30 fps.
     // The close shoulder view can crop the top of the head.
@@ -921,15 +1103,362 @@ test('Bulalo | the lens follows continuous pointer turns beside the stall, raili
     head.y = 1.7
     const torso = new Vector3(x, 1.34, z)
     for (let frame = 0; frame < 250; frame++) {
-      const previous = camera.position.clone()
-      if (frame > 2) orbit.lookPointer(800, frame % 60 < 30 ? -420 : 420)
+      const previous = camera.rotation.y
+      const dx = frame % 24 < 12 ? 800 : -800
+      if (frame > 2) orbit.lookPointer(dx, frame % 60 < 30 ? -420 : 420)
       orbit.update(camera, world, feet, 1 / 30, head)
       camera.updateMatrixWorld()
       const focus = torso.clone().project(camera)
       assert(focus.z < 1 && Math.abs(focus.x) <= 1 && Math.abs(focus.y) <= 1,
         JSON.stringify({ x, frame, focus }))
-      if (frame > 2) assert(previous.distanceTo(camera.position) > .0001)
+      if (frame > 2) {
+        const turn = camera.rotation.y - previous
+        assert(turn * Math.sign(dx) <= .0001)
+        assert(Math.abs(turn) <= .47)
+        if (frame % 12 === 0) assert(Math.abs(turn) > .025)
+      }
     }
+  }
+})
+
+function checkSightline(world, camera, feet) {
+  // Projection alone misses an opaque obstacle between lens and fighter.
+  for (const height of [1.2, 1.45]) {
+    const ray = feet.clone().setY(feet.y + height).sub(camera.position)
+    const distance = ray.length()
+    const hit = world.castRay(new R.Ray(camera.position, ray.normalize()), distance - .01,
+      true, R.QueryFilterFlags.ONLY_FIXED, CAMERA_GROUPS)
+    assert(!hit, JSON.stringify({ lens: camera.position, feet, height }))
+  }
+}
+
+test('Bulalo | flicks near corners preserve direction, framing and field of view', async t => {
+  const { world } = await game(t)
+  const lens = new R.Ball(CAMERA_RADIUS)
+  const rotation = new Quaternion()
+  for (const [x, y, z] of [[5.04, 0, -7], [4.65, 1.35, -7], [6.73, 0, -.1], [6.6, 0, 1], [-1.55, 0, -4.93]]) {
+    for (const fps of [30, 60, 120]) {
+      const view = new PerspectiveCamera(68, 16 / 9, .04, 90)
+      const orbit = new OrbitCamera()
+      orbit.reset(east)
+      const feet = new Vector3(x, y, z)
+      const head = feet.clone().setY(y + 1.43)
+      let height = 0
+      for (let i = 0; i < 60; i++) {
+        const dx = i > 0 && i <= 22 ? 550 : i > 25 && i < 45 ? -550 : 0
+        const before = view.rotation.y
+        const previous = orbit.boomDistance
+        if (dx) orbit.lookPointer(dx, 0)
+        orbit.update(view, world, feet, 1 / fps, head)
+        view.updateMatrixWorld()
+        const turn = view.rotation.y - before
+        const top = feet.clone().setY(y + 1.8).project(view)
+        const bottom = feet.clone().project(view)
+        const screenHeight = (top.y - bottom.y) / 2
+        const sample = JSON.stringify({ x, y, fps, i, turn, previous, screenHeight })
+        if (i) {
+          assert(Math.abs(turn) <= 14.01 / fps && turn * Math.sign(dx) <= .0001, sample)
+          if (!dx) assert(Math.abs(turn) < .001, sample)
+          assert(previous - orbit.boomDistance <= 8.01 / fps, sample)
+          assert(orbit.boomDistance - previous <= 4.01 / fps, sample)
+          assert(Math.abs(screenHeight - height) <= 3.2 / fps, sample)
+        }
+        height = screenHeight
+        assert.equal(view.fov, 68)
+        checkSightline(world, view, feet)
+        assert(!world.intersectionWithShape(view.position, rotation, lens, undefined, CAMERA_GROUPS))
+      }
+    }
+  }
+})
+
+test('carrying clears the throw line without steering input or rotating after a stopped flick', async t => {
+  const { world, props } = await game(t)
+  const load = props.find(prop => prop.label === 'Plastic crate')
+  const view = new PerspectiveCamera(68, 16 / 9, .04, 90)
+  const orbit = new OrbitCamera()
+  const feet = new Vector3(6.59, 0, 2.4)
+  const head = feet.clone().setY(1.46)
+  const aim = new Vector3()
+  const frame = (carrying, dx = 0) => {
+    if (dx) orbit.lookPointer(dx, 0)
+    orbit.advanceLook(dt)
+    orbit.follow(view, world, feet, dt, head, carrying ? load : null, null, carrying)
+    view.updateMatrixWorld()
+  }
+  frame(false)
+  orbit.aimDirection(aim, true)
+  const before = head.clone().project(view)
+  for (let i = 0; i < 75; i++) {
+    const old = view.position.clone()
+    frame(true)
+    assert(view.position.distanceTo(old) < .1)
+    assert(orbit.aimDirection(new Vector3(), true).equals(aim))
+  }
+  const after = head.clone().project(view)
+  assert(after.x < before.x - .2)
+  assert(feet.clone().add(new Vector3(0, .6, 3)).project(view).x - after.x > .08)
+  for (const sign of [1, -1]) {
+    for (let i = 0; i < 18; i++) frame(true, sign * 500)
+    const yaw = view.rotation.y
+    for (let i = 0; i < 12; i++) {
+      frame(true)
+      assert(Math.abs(view.rotation.y - yaw) < .001)
+      checkSightline(world, view, feet)
+      assert.equal(view.fov, 68)
+    }
+  }
+})
+
+test('Bulalo | camera clears the low fence and post from above without an automatic turn', async t => {
+  const { world } = await game(t)
+  const lens = new R.Ball(CAMERA_RADIUS)
+  const rotation = new Quaternion()
+  for (const fps of [30, 60, 120]) {
+    for (const [z, tilt] of [[-.1, .32], [1, .32], [2, .32], [-.1, -1.51], [-.1, 1.51]]) {
+      const view = new PerspectiveCamera(68, 1914 / 872, .04, 90)
+      const orbit = new OrbitCamera()
+      orbit.reset(-east)
+      orbit.look(0, (tilt - .32) / .0025)
+      const aim = orbit.aimDirection(new Vector3())
+      const previous = new Vector3()
+      for (let i = 0; i <= fps * 2.5; i++) {
+        const time = i / fps
+        const feet = new Vector3(.93 + 5.8 * Math.min(time, 1, 2.5 - time), 0, z)
+        orbit.update(view, world, feet, 1 / fps, feet.clone().setY(1.43))
+        view.updateMatrixWorld()
+        const top = feet.clone().setY(1.8).project(view)
+        const bottom = feet.clone().project(view)
+        // A straight-down shot can keep the head centred while hiding the entire body.
+        assert(top.y - bottom.y > .35 && top.y < .95 && bottom.y > -.95)
+        if (!i) assert(orbit.boomDistance >= 4.5 && view.fov === 68)
+        else assert(view.position.distanceTo(previous) <= 13.81 / fps)
+        assert(Math.abs(view.rotation.y - (Math.PI - east)) < .001)
+        if (tilt === .32) assert(Math.abs(orbit.boomDistance - 4.6) < .025)
+        if (time === 1) {
+          assert(view.position.x > 7.5 && view.position.y > 3.5)
+          assert(orbit.boomDistance > 4.45)
+        }
+        checkSightline(world, view, feet)
+        assert(!world.intersectionWithShape(view.position, rotation, lens, undefined, CAMERA_GROUPS))
+        assert(orbit.aimDirection(new Vector3()).equals(aim))
+        previous.copy(view.position)
+      }
+    }
+  }
+})
+
+test('Bulalo | strafing past the green post and gusts against the rail preserve camera yaw', async t => {
+  for (const gust of [false, true]) {
+    const { world, player, tick } = await game(t, {
+      x: gust ? 3 : 6.73, z: gust ? 1.8 : 2, y: .001, heading: -east,
+    }, true, gust ? { ...DEFAULT_WIND, direction: { x: 1, y: 0, z: 0 },
+      interval: [.85, .85], warning: .6, duration: [2, 2] } : undefined)
+    const orbit = new OrbitCamera()
+    const view = new PerspectiveCamera(68, 1816 / 915, .04, 90)
+    orbit.reset(-east)
+    let passedPost = false, reversed = false
+    for (let frame = 0; frame < 180; ++frame) {
+      const input = gust ? idle : { ...idle, right: frame < 50 || frame >= 112 ? 1 : -1 }
+      tick(0, 0, -east, input)
+      const feet = V(player.position)
+      const previous = view.position.clone()
+      orbit.update(view, world, feet, dt, feet.clone().setY(1.43))
+      passedPost ||= feet.z < -.5
+      reversed ||= passedPost && feet.z > 1
+      if (frame) assert(view.position.distanceTo(previous) < .24)
+      assert(Math.abs(view.rotation.y - east) < .001)
+      assert.equal(orbit.controlYaw, -east)
+      assert(Math.abs(orbit.boomDistance - 4.6) < .025)
+      checkSightline(world, view, feet)
+    }
+    if (gust) assert(player.position.x > 6.7)
+    else assert(reversed)
+  }
+})
+
+test('Bulalo | sprint jumping and reversing at the green rail keeps a clear full-length shot', async t => {
+  const { world, player, tick } = await game(t, { x: 6.73, y: .001, z: 2, heading: -east })
+  const orbit = new OrbitCamera()
+  const view = new PerspectiveCamera(68, 16 / 9, .04, 90)
+  orbit.reset(-east)
+  let peak = 0
+  for (let frame = 0; frame < 168; frame++) {
+    tick(0, 0, -east, { ...idle, sprint: true, right: frame < 50 ? 1 : frame < 90 ? -1 : 0, jump: frame === 28 })
+    const feet = V(player.position)
+    peak = Math.max(peak, feet.y)
+    orbit.update(view, world, feet, dt, feet.clone().setY(feet.y + 1.43))
+    assert(Math.abs(orbit.boomDistance - 4.6) < .025)
+    assert(Math.abs(view.rotation.y - east) < .001)
+    checkSightline(world, view, feet)
+  }
+  assert(peak > .8 && player.grounded)
+})
+
+test('free gloves tuck inside the green fence on either side without moving the body', async t => {
+  const { world } = await game(t)
+  const rig = new HumanoidRig(await parse(HUMANOID))
+  t.after(() => rig.dispose())
+  for (const yaw of [0, Math.PI]) {
+    rig.resetPose()
+    rig.root.rotation.y = yaw
+    for (let i = 0; i < 41; i++) {
+      const feet = new Vector3(6.775, 0, 1.2 - i * .061)
+      rig.root.position.copy(feet)
+      rig.animate(dt, 3.8, true)
+      rig.applyMotion(dt, new Vector3(), 3.8, 0, 0, 0, false)
+      rig.guardSides(world, 0)
+      rig.poseHands(dt, null, null)
+      assert(rig.root.position.equals(feet))
+      const glove = at(yaw ? rig.rightHand : rig.leftHand)
+      assert(glove.x < 7.02, JSON.stringify({ yaw, i, glove }))
+    }
+  }
+})
+
+test('Bulalo | the wall and counter view clears the fighter and eases back after reversing', async t => {
+  const { world } = await game(t)
+  const lens = new R.Ball(CAMERA_RADIUS)
+  const rotation = new Quaternion()
+  for (const [x, z, yaw, approach, tilt = .32] of [
+    [5.04, -7, -east, 3], [5.04, -7, -east, 3, 1.51],
+    [0, -4.93, 0, 4.5], [-1.55, -4.93, 0, 3.7],
+  ]) {
+    for (const fps of [30, 60, 120]) {
+      const view = new PerspectiveCamera(68, 16 / 9, .04, 90)
+      const orbit = new OrbitCamera()
+      orbit.reset(yaw)
+      orbit.look(0, (tilt - .32) / .0025)
+      const start = new Vector3()
+      const forward = new Vector3(Math.sin(yaw), 0, Math.cos(yaw))
+      for (let i = 0; i <= 4 * fps; i++) {
+        const time = i / fps
+        const gap = Math.min(approach, Math.max(0, approach - 5 * time, (time - 2) * 5))
+        const feet = new Vector3(x, 0, z).addScaledVector(forward, gap)
+        const before = view.position.clone()
+        orbit.update(view, world, feet, 1 / fps, feet.clone().setY(1.43))
+        view.updateMatrixWorld()
+        if (i === 0) start.copy(view.position)
+        else assert(before.distanceTo(view.position) <= 13.01 / fps)
+        assert(!world.intersectionWithShape(view.position, rotation, lens, undefined, CAMERA_GROUPS))
+        assert.equal(orbit.controlYaw, yaw)
+        for (const point of [feet.clone().setY(1.8), feet]) {
+          const p = point.project(view)
+          assert(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) <= 1, JSON.stringify({ x, fps, i, p }))
+        }
+        checkSightline(world, view, feet)
+        if (i === 2 * fps) assert(orbit.boomDistance > 1 && orbit.boomDistance < 2)
+      }
+      assert(view.position.distanceTo(start) < .03, JSON.stringify({ x, fps, start, end: view.position }))
+    }
+  }
+})
+
+test('Bulalo | turning away from Bahay at contact keeps the animated head and chest in view', async t => {
+  const { player, world, tick } = await game(t, { x: 4.65, y: .001, z: -7, heading: east })
+  const rig = new HumanoidRig(await parse(HUMANOID))
+  t.after(() => rig.dispose())
+  const orbit = new OrbitCamera()
+  orbit.reset(east)
+  const view = new PerspectiveCamera(68, 16 / 9, .04, 90)
+  const head = rig.root.getObjectByName('draft_head')
+  const chest = rig.root.getObjectByName('draft_chest')
+  const center = new Vector3()
+  const probe = new R.Ball(CAMERA_RADIUS)
+  const rotation = new Quaternion()
+  for (let frame = 0; frame < 320; frame++) {
+    // Walk flush against the wall, turn 180 degrees and stop. The old
+    // lens stayed beside the wall with the player behind it indefinitely.
+    if (frame >= 60 && frame < 92) orbit.lookPointer(Math.PI / (32 * .0025), 0)
+    if (frame >= 160) orbit.lookPointer(frame < 245 ? -36 : 36, frame % 80 < 40 ? 40 : -40)
+    orbit.advanceLook(dt)
+    tick(0, 0, orbit.controlYaw, { ...idle, forward: frame < 35 ? 1 : 0, jump: frame === 172 })
+    if (frame === 60) assert(player.position.x > 5.03)
+    rig.root.position.copy(player.position)
+    rig.root.rotation.y = player.heading
+    rig.animate(dt, player.speed, player.grounded)
+    rig.applyMotion(dt, player.resolvedAcceleration, player.speed, 0, player.landing, 0, false)
+    rig.poseHands(dt, null, null)
+    const previous = view.quaternion.clone()
+    orbit.follow(view, world, rig.root.position, dt, rig.headCenter(center))
+    view.updateMatrixWorld()
+    assert(!world.intersectionWithShape(view.position, rotation, probe, undefined, PLAYER_GROUPS))
+    assert(view.position.distanceTo(center) >= .63)
+    if (frame) assert(previous.angleTo(view.quaternion) < .19, 'sudden camera rotation on frame ' + frame)
+    for (const point of [center.clone(), head.localToWorld(new Vector3(0, .637, 0)), at(chest)]) {
+      const p = point.project(view)
+      assert(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) <= 1, JSON.stringify({ frame, p }))
+    }
+  }
+})
+
+test('Bulalo | close turns between a wall and a low roof retain the player at 30, 60 and 120 fps', async t => {
+  const { world } = await game(t)
+  const probe = new R.Ball(CAMERA_RADIUS)
+  const rotation = new Quaternion()
+  for (const [x, y] of [[5.04, 0], [5.04, 1.3], [4.65, 1.35]]) {
+    for (const fps of [30, 60, 120]) {
+      const feet = new Vector3(x, y, -7)
+      const camera = new PerspectiveCamera(68, 1.6, .04, 90)
+      const orbit = new OrbitCamera()
+      orbit.reset(east)
+      for (let i = 0; i < 3 * fps; i++) {
+        const head = new Vector3(x + .08 * Math.sin(i * .1), y + 1.43 + .035 * Math.cos(i * .12),
+          feet.z + .055 * Math.cos(i * .09))
+        const previous = camera.position.clone()
+        // Identical angular velocity at every refresh rate.
+        if (i) orbit.lookPointer((i < fps * 1.85 ? 2100 : -2200) / fps, (i % fps < fps / 2 ? -1900 : 1900) / fps)
+        orbit.update(camera, world, feet, 1 / fps, head)
+        camera.updateMatrixWorld()
+        assert(Math.abs(camera.rotation.x) <= 38 * Math.PI / 180 + 1e-6)
+        assert(camera.fov <= 75)
+        if (i) assert(previous.distanceTo(camera.position) <= 34 / fps + .001)
+        assert(camera.position.distanceTo(head) >= .63)
+        assert(!world.intersectionWithShape(camera.position, rotation, probe, undefined, PLAYER_GROUPS))
+        for (const point of [head, new Vector3(x, y + 1, feet.z)]) {
+          const p = point.project(camera)
+          assert(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) <= 1, JSON.stringify({ x, y, fps, i, p }))
+        }
+      }
+    }
+  }
+})
+
+test('Bulalo | releasing the mouse during a blocked turn stops the visible camera yaw', async t => {
+  const { world } = await game(t)
+  for (const [x, y, turns, z = -7] of [
+    [5.04, 0, 32], [5.04, 0, 36], [4.65, 1.35, 36], [4.85, 1.6, 42], [5.04, 1.3, 42],
+    [6.73, 0, 32, -.1], [-1.55, 0, 20, -4.93],
+  ]) {
+    const feet = new Vector3(x, y, z)
+    const head = new Vector3(x, y + 1.43, z)
+    const camera = new PerspectiveCamera(68, 1.6, .04, 90)
+    const orbit = new OrbitCamera()
+    orbit.reset(east)
+    orbit.update(camera, world, feet, dt, head)
+    for (let i = 0; i < turns; i++) {
+      orbit.lookPointer(50, 0)
+      orbit.update(camera, world, feet, dt, head)
+    }
+    const yaw = orbit.controlYaw
+    const stopped = camera.rotation.y
+    for (let i = 0; i < 120; i++) {
+      orbit.update(camera, world, feet, dt, head)
+      camera.updateMatrixWorld()
+      const p = head.clone().project(camera)
+      assert(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) < 1, JSON.stringify({ x, y, i, p }))
+      assert.equal(orbit.controlYaw, yaw)
+      assert(Math.abs(camera.rotation.y - stopped) < .001, JSON.stringify({ x, y, i, stopped, now: camera.rotation.y }))
+    }
+    const settled = camera.position.clone()
+    for (let i = 0; i < 30; i++) {
+      orbit.update(camera, world, feet, dt, head)
+      assert.equal(orbit.controlYaw, yaw)
+      assert(camera.position.distanceTo(settled) < .001)
+    }
+    orbit.reset(east)
+    orbit.update(camera, world, new Vector3(0, 0, 0), dt)
+    assert.equal(camera.fov, 68)
   }
 })
 

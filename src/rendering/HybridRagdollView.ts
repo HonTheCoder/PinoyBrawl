@@ -12,6 +12,7 @@ const STAND = [
 
 export class HybridRagdollView {
   readonly root = new Group()
+  readonly footContacts: readonly (number | null)[]
   private readonly parts: { part: PhysicalPart; mesh: Mesh }[] = []
   private readonly rotation = new Quaternion()
   private readonly standRotation = new Quaternion()
@@ -24,6 +25,7 @@ export class HybridRagdollView {
   }
 
   constructor(body: HybridRagdoll) {
+    this.footContacts = body.footContacts
     this.root.name = 'HybridRagdoll'
     for (const part of body.parts) {
       const { shape } = part

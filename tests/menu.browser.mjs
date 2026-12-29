@@ -2,14 +2,27 @@
 import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
 const { chromium } = createRequire(import.meta.url)('playwright-core')
-const host = process.env.BRAWL_URL ?? 'http://127.0.0.1:5176/'
+const host = process.env.BRAWL_URL ?? 'http://127.0.0.1:5173/'
 const production = process.argv.includes('--production')
 const browser = await chromium.launch({
-  channel: process.env.BRAWL_BROWSER ?? 'chrome',
+  channel: process.env.BRAWL_BROWSER ?? 'chrome', headless: true,
   args: ['--enable-webgl', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 })
 try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
+  // Keep pointer capture inside the test document, including on Windows.
+  await page.addInitScript(() => {
+    let canvas
+    Object.defineProperty(document, 'pointerLockElement', { get: () => canvas })
+    HTMLCanvasElement.prototype.requestPointerLock = async function () {
+      canvas = this
+      document.dispatchEvent(new Event('pointerlockchange'))
+    }
+    document.exitPointerLock = () => {
+      canvas = null
+      document.dispatchEvent(new Event('pointerlockchange'))
+    }
+  })
   const errors = []
   const models = new Set()
   page.on('pageerror', e => errors.push(e.message))
@@ -20,6 +33,9 @@ try {
   const button = name => page.getByRole('button', { name, exact: true })
   const play = async () => {
     await button('Play').click()
+    await page.waitForSelector('.cinematic:not([hidden])')
+    await page.keyboard.press('Space')
+    await page.waitForSelector('.duel:not([hidden])')
     await page.waitForFunction(() => document.pointerLockElement?.tagName === 'CANVAS')
     await page.locator('.brawl-menu').waitFor({ state: 'hidden' })
   }
@@ -29,11 +45,12 @@ try {
   }
   await page.goto(host)
   await page.waitForFunction(() => document.querySelector('.menu-buttons button')?.disabled === false)
-  assert.equal(await page.getByRole('button').count(), 2)
+  for (const selector of ['.primary','.private-room','.change','.configure'])
+    assert(await page.locator('.menu-buttons ' + selector).isVisible())
   assert.equal(await page.locator('.playground-stats, .playground-heading, nav').count(), 0)
-  assert.equal(models.size, 8)
-  assert([...models].some(url => url.includes('base-humanoid')))
-  assert([...models].some(url => url.includes('bulalord_breakdown')))
+  for (const asset of ['nani-pakyaw', 'bulalord', 'table_mantel', 'cup_noodles', 'monobloc_chair_intact'])
+    assert([...models].some(url => url.includes('/' + asset + '.') || url.includes('/' + asset + '-')), asset)
+  assert([...models].some(url => url.includes('bulalord_breakdown_furnished')))
   for (const [width, height] of [[1280, 720], [1366, 768], [1024, 768], [960, 540]]) {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(150)
@@ -43,8 +60,10 @@ try {
     assert(title.y >= 0 && title.y + title.height <= a.y && a.y + a.height < b.y)
     assert(b.y + b.height < height && a.x > 0 && a.x + a.width < width)
   }
-  console.log('Two actions, desktop layouts, arena and humanoid PASS')
+  console.log('Menu actions, desktop layouts, arena, cast and intro props PASS')
   await button('Settings').click()
+  await button('Hard').click()
+  if (process.env.QA_PATH) await page.screenshot({path:process.env.QA_PATH+'/settings10-final.jpg',quality:90})
   await page.getByRole('slider').focus()
   await page.keyboard.press('End')
   await page.getByLabel('Invert camera Y').check()
@@ -58,16 +77,17 @@ try {
     console.log('Fullscreen PASS')
   }
   await page.getByText('Controls', { exact: true }).click()
-  assert(await page.locator('dl').isVisible())
+  assert(await page.locator('dialog dl').isVisible())
   await button('Done').click()
   await page.reload()
-  await page.waitForFunction(() => document.querySelector('canvas')?.width === 624)
+  await page.waitForFunction(() => document.querySelector('canvas:not(.komiks)')?.width === 624)
   await button('Settings').click()
+  assert.equal(await button('Hard').getAttribute('aria-pressed'),'true')
   assert.equal(await page.getByRole('slider').inputValue(), '200')
   assert(await page.getByLabel('Invert camera Y').isChecked())
   assert.equal(await page.getByRole('combobox').inputValue(), 'Low')
   await page.getByRole('combobox').selectOption('High')
-  await page.waitForFunction(() => document.querySelector('canvas').width === 960)
+  await page.waitForFunction(() => document.querySelector('canvas:not(.komiks)').width === 960)
   await button('Done').click()
   if (!production) {
     await page.evaluate(async () => {
@@ -75,8 +95,8 @@ try {
       const src = await (await fetch('/src/core/startPlayground.ts')).text()
       const path = src.match(/"([^"]*\/OrbitCamera\.ts[^"]*)"/)[1]
       const { OrbitCamera } = await import(path)
-      const look = OrbitCamera.prototype.look
-      OrbitCamera.prototype.look = function (x, y) {
+      const look = OrbitCamera.prototype.lookPointer
+      OrbitCamera.prototype.lookPointer = function (x, y) {
         const yaw = this.yaw, pitch = this.aimDegrees
         look.call(this, x, y)
         window.motion = [this.yaw - yaw, this.aimDegrees - pitch]
